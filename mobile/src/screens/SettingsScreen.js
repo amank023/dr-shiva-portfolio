@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../context/ThemeContext';
+import { useAppNavigation } from '../context/NavigationContext';
 import { adminChangePassword, checkHealth, autoDiscoverWorkingUrl } from '../services/api';
 import { getStoredApiUrl, setStoredApiUrl } from '../services/storage';
 import { API_PRESETS } from '../config/apiConfig';
@@ -32,9 +33,34 @@ const SETTINGS_SECTIONS = [
 
 export default function SettingsScreen() {
   const { theme } = useTheme();
+  const nav = useAppNavigation();
 
-  // Active section selector: 'password' | 'backend' | 'about'
-  const [activeSection, setActiveSection] = useState('password');
+  // Section history stack so Back steps back through visited Settings sections
+  const [sectionHistory, setSectionHistory] = useState(['password']);
+  const sectionHistoryRef = useRef(['password']);
+  const activeSection = sectionHistory[sectionHistory.length - 1] || 'password';
+
+  const selectSection = (key) => {
+    setSectionHistory(prev => {
+      if (prev[prev.length - 1] === key) return prev;
+      const next = [...prev, key];
+      sectionHistoryRef.current = next;
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!nav?.registerSubBackHandler) return;
+    return nav.registerSubBackHandler(() => {
+      if (sectionHistoryRef.current.length > 1) {
+        const next = sectionHistoryRef.current.slice(0, -1);
+        sectionHistoryRef.current = next;
+        setSectionHistory(next);
+        return true;
+      }
+      return false;
+    });
+  }, [nav]);
 
   // Password Change State
   const [oldPassword, setOldPassword] = useState('');
@@ -235,7 +261,7 @@ export default function SettingsScreen() {
                 <AnimatedScaleButton
                   key={sec.key}
                   scaleTo={0.95}
-                  onPress={() => setActiveSection(sec.key)}
+                  onPress={() => selectSection(sec.key)}
                   style={[
                     styles.sectionTabCard,
                     {

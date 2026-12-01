@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../context/ThemeContext';
+import { useAppNavigation } from '../context/NavigationContext';
 import { getContent, updateContent, resetContent } from '../services/api';
 import Header from '../components/Header';
 import { AnimatedScaleButton, FadeInSlideCard } from '../components/MedicalUI';
@@ -28,11 +29,38 @@ const CMS_SECTIONS = [
 
 export default function ContentScreen() {
   const { theme } = useTheme();
+  const nav = useAppNavigation();
   const [content, setContent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [activeSection, setActiveSection] = useState('profile');
+
+  // Section history stack so Back steps back through visited CMS sections
+  const [sectionHistory, setSectionHistory] = useState(['profile']);
+  const sectionHistoryRef = useRef(['profile']);
+  const activeSection = sectionHistory[sectionHistory.length - 1] || 'profile';
+
+  const selectSection = (key) => {
+    setSectionHistory(prev => {
+      if (prev[prev.length - 1] === key) return prev;
+      const next = [...prev, key];
+      sectionHistoryRef.current = next;
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!nav?.registerSubBackHandler) return;
+    return nav.registerSubBackHandler(() => {
+      if (sectionHistoryRef.current.length > 1) {
+        const next = sectionHistoryRef.current.slice(0, -1);
+        sectionHistoryRef.current = next;
+        setSectionHistory(next);
+        return true;
+      }
+      return false;
+    });
+  }, [nav]);
 
   // Section content transition animation
   const sectionFade = useRef(new Animated.Value(1)).current;
@@ -199,7 +227,7 @@ export default function ContentScreen() {
                   <AnimatedScaleButton
                     key={sec.key}
                     scaleTo={0.95}
-                    onPress={() => setActiveSection(sec.key)}
+                    onPress={() => selectSection(sec.key)}
                     style={[
                       styles.sectionTabCard,
                       {

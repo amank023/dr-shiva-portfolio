@@ -92,8 +92,18 @@ export default function MainNavigator() {
   // 1/2 Screen Width Hamburger Drawer State
   const [menuVisible, setMenuVisible] = useState(false);
   const menuVisibleRef = useRef(false);
+  const subBackHandlerRef = useRef(null);
   const drawerSlide = useRef(new Animated.Value(HALF_SCREEN_OFFSET)).current;
   const backdropFade = useRef(new Animated.Value(0)).current;
+
+  const registerSubBackHandler = useCallback((fn) => {
+    subBackHandlerRef.current = fn;
+    return () => {
+      if (subBackHandlerRef.current === fn) {
+        subBackHandlerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     historyStackRef.current = historyStack;
@@ -174,6 +184,10 @@ export default function MainNavigator() {
         return true;
       }
 
+      if (typeof subBackHandlerRef.current === 'function' && subBackHandlerRef.current()) {
+        return true;
+      }
+
       const stack = historyStackRef.current;
       if (stack.length > 1) {
         const next = stack.slice(0, -1);
@@ -238,7 +252,8 @@ export default function MainNavigator() {
   }, []);
 
   const handleSelectMenuItem = (tabKey) => {
-    closeMenu(() => handleNavigateTab(tabKey));
+    handleNavigateTab(tabKey);
+    closeMenu();
   };
 
   const handleQuickNewAppointment = () => {
@@ -255,6 +270,7 @@ export default function MainNavigator() {
         navigateTab: handleNavigateTab,
         openMenu,
         closeMenu,
+        registerSubBackHandler,
         counts,
         totalBadges
       }}
