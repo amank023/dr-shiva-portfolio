@@ -22,7 +22,9 @@ import Header from '../components/Header';
 import {
   FadeInSlideCard,
   ClinicalCrossIcon,
-  AnimatedScaleButton
+  AnimatedScaleButton,
+  CompactMenuList,
+  SubViewBackBar
 } from '../components/MedicalUI';
 
 const SETTINGS_MENU_ITEMS = [
@@ -234,28 +236,6 @@ export default function SettingsScreen() {
     return 'Password, Server & App Info';
   };
 
-  const renderBackBar = (viewLabel) => (
-    <View style={styles.backBarRow}>
-      <AnimatedScaleButton
-        scaleTo={0.95}
-        onPress={goBackToMenu}
-        style={[
-          styles.backBtn,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border
-          }
-        ]}
-      >
-        <Text style={[styles.backBtnArrow, { color: theme.colors.primary }]}>←</Text>
-        <Text style={[styles.backBtnText, { color: theme.colors.text }]}>Back</Text>
-      </AnimatedScaleButton>
-      <Text style={[styles.breadcrumbText, { color: theme.colors.textMuted }]} numberOfLines={1}>
-        Settings / {viewLabel}
-      </Text>
-    </View>
-  );
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header
@@ -288,38 +268,22 @@ export default function SettingsScreen() {
               <Text style={[styles.sectionHeaderLabel, { color: theme.colors.textSecondary }]}>
                 SETTINGS MENU
               </Text>
-              <View style={[styles.menuListCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-                {SETTINGS_MENU_ITEMS.map((item, idx) => {
-                  const isLast = idx === SETTINGS_MENU_ITEMS.length - 1;
-                  return (
-                    <View key={item.key}>
-                      <AnimatedScaleButton
-                        scaleTo={0.98}
-                        onPress={() => openView(item.key)}
-                        style={styles.menuRowBtn}
-                      >
-                        <Text style={styles.menuRowIcon}>{item.icon}</Text>
-                        <Text style={[styles.menuRowLabel, { color: theme.colors.text }]}>
-                          {item.label}
-                        </Text>
-                        <Text style={[styles.menuRowChevron, { color: theme.colors.textMuted }]}>
-                          ›
-                        </Text>
-                      </AnimatedScaleButton>
-                      {!isLast && (
-                        <View style={[styles.menuDivider, { backgroundColor: theme.colors.border }]} />
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
+              <CompactMenuList
+                items={SETTINGS_MENU_ITEMS}
+                onSelect={openView}
+                theme={theme}
+              />
             </FadeInSlideCard>
           )}
 
           {/* VIEW 1: PASSWORD SETTINGS */}
           {activeView === 'password' && (
             <View>
-              {renderBackBar('Password')}
+              <SubViewBackBar
+                onBack={goBackToMenu}
+                breadcrumb="Settings / Password"
+                theme={theme}
+              />
               <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                 <View style={styles.cardHeaderRow}>
                   <View style={[styles.cardIconPill, { backgroundColor: theme.colors.primaryLight }]}>
@@ -381,7 +345,11 @@ export default function SettingsScreen() {
           {/* VIEW 2: BACKEND & DATABASE */}
           {activeView === 'backend' && (
             <View>
-              {renderBackBar('Backend & Database')}
+              <SubViewBackBar
+                onBack={goBackToMenu}
+                breadcrumb="Settings / Backend & Database"
+                theme={theme}
+              />
               <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                 <View style={styles.cardHeaderRow}>
                   <View style={[styles.cardIconPill, { backgroundColor: theme.colors.primaryLight }]}>
@@ -523,7 +491,11 @@ export default function SettingsScreen() {
           {/* VIEW 3: ABOUT APPLICATION */}
           {activeView === 'about' && (
             <View>
-              {renderBackBar('About App')}
+              <SubViewBackBar
+                onBack={goBackToMenu}
+                breadcrumb="Settings / About App"
+                theme={theme}
+              />
               <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                 <View style={styles.cardHeaderRow}>
                   <View style={[styles.cardIconPill, { backgroundColor: theme.colors.primaryLight }]}>
@@ -596,71 +568,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.9,
     marginBottom: 8
-  },
-  menuListCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    overflow: 'hidden',
-    shadowColor: '#0284c7',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 2
-  },
-  menuRowBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 15,
-    paddingHorizontal: 16,
-    gap: 12
-  },
-  menuRowIcon: {
-    fontSize: 16
-  },
-  menuRowLabel: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '700'
-  },
-  menuRowChevron: {
-    fontSize: 20,
-    fontWeight: '600',
-    lineHeight: 22
-  },
-  menuDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 44
-  },
-  backBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 10
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6
-  },
-  backBtnArrow: {
-    fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 18
-  },
-  backBtnText: {
-    fontSize: 13.5,
-    fontWeight: '800'
-  },
-  breadcrumbText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    flex: 1,
-    textAlign: 'right'
   },
   card: {
     borderRadius: 18,

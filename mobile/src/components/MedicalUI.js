@@ -366,6 +366,104 @@ export function AnimatedCounter({ value, suffix = '', style }) {
   );
 }
 
+/**
+ * Compact grouped navigation list with inline icons, optional badges/active state, and hairline dividers.
+ */
+export function CompactMenuList({ items, onSelect, activeKey, theme, compact = false }) {
+  return (
+    <View
+      style={[
+        styles.compactMenuCard,
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.border
+        }
+      ]}
+    >
+      {items.map((item, idx) => {
+        const isLast = idx === items.length - 1;
+        const isActive = activeKey != null && activeKey === item.key;
+        const badgeCount = item.badgeCount || 0;
+
+        return (
+          <View key={item.key}>
+            <AnimatedScaleButton
+              scaleTo={0.98}
+              onPress={() => onSelect(item.key)}
+              style={[
+                styles.compactMenuRow,
+                compact && styles.compactMenuRowDense,
+                isActive && {
+                  backgroundColor: theme.colors.primaryLight,
+                  borderLeftWidth: 3,
+                  borderLeftColor: theme.colors.primary
+                }
+              ]}
+            >
+              <Text style={[styles.compactMenuIcon, compact && { fontSize: 15 }]}>
+                {item.icon}
+              </Text>
+              <Text
+                style={[
+                  styles.compactMenuLabel,
+                  compact && { fontSize: 13.5 },
+                  { color: isActive ? theme.colors.primary : theme.colors.text }
+                ]}
+                numberOfLines={1}
+              >
+                {item.label}
+              </Text>
+              {badgeCount > 0 ? (
+                <View style={styles.compactMenuBadge}>
+                  <Text style={styles.compactMenuBadgeText}>
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                  </Text>
+                </View>
+              ) : isActive ? (
+                <VitalPulseDot color={theme.colors.primary} size={5.5} />
+              ) : (
+                <Text style={[styles.compactMenuChevron, { color: theme.colors.textMuted }]}>
+                  ›
+                </Text>
+              )}
+            </AnimatedScaleButton>
+            {!isLast && (
+              <View style={[styles.compactMenuDivider, { backgroundColor: theme.colors.border }]} />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Shared sub-view Back bar + right-aligned breadcrumb.
+ */
+export function SubViewBackBar({ onBack, breadcrumb, theme }) {
+  return (
+    <View style={styles.subBackRow}>
+      <AnimatedScaleButton
+        scaleTo={0.95}
+        onPress={onBack}
+        style={[
+          styles.subBackBtn,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border
+          }
+        ]}
+      >
+        <Text style={[styles.subBackArrow, { color: theme.colors.primary }]}>←</Text>
+        <Text style={[styles.subBackText, { color: theme.colors.text }]}>Back</Text>
+      </AnimatedScaleButton>
+      <Text style={[styles.subBreadcrumbText, { color: theme.colors.textMuted }]} numberOfLines={1}>
+        {breadcrumb}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   pulseContainer: {
     alignItems: 'center',
@@ -429,5 +527,89 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
     opacity: 0.9
+  },
+  compactMenuCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#0284c7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2
+  },
+  compactMenuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    gap: 12
+  },
+  compactMenuRowDense: {
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 10
+  },
+  compactMenuIcon: {
+    fontSize: 16
+  },
+  compactMenuLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700'
+  },
+  compactMenuChevron: {
+    fontSize: 20,
+    fontWeight: '600',
+    lineHeight: 22
+  },
+  compactMenuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 42
+  },
+  compactMenuBadge: {
+    backgroundColor: '#ef4444',
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5
+  },
+  compactMenuBadgeText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '900'
+  },
+  subBackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+    gap: 10
+  },
+  subBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 6
+  },
+  subBackArrow: {
+    fontSize: 16,
+    fontWeight: '800',
+    lineHeight: 18
+  },
+  subBackText: {
+    fontSize: 13.5,
+    fontWeight: '800'
+  },
+  subBreadcrumbText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    flex: 1,
+    textAlign: 'right'
   }
 });

@@ -22,7 +22,8 @@ import { getAdminStats } from '../services/api';
 import {
   AnimatedScaleButton,
   VitalPulseDot,
-  ClinicalCrossIcon
+  ClinicalCrossIcon,
+  CompactMenuList
 } from '../components/MedicalUI';
 
 import OverviewScreen from './OverviewScreen';
@@ -371,59 +372,16 @@ export default function MainNavigator() {
                 contentContainerStyle={styles.menuScrollContent}
                 showsVerticalScrollIndicator={false}
               >
-                {MENU_ITEMS.map(item => {
-                  const isActive = activeTab === item.key;
-                  const badgeCount = item.badgeKey ? counts[item.badgeKey] : 0;
-
-                  return (
-                    <AnimatedScaleButton
-                      key={item.key}
-                      scaleTo={0.96}
-                      onPress={() => handleSelectMenuItem(item.key)}
-                      style={[
-                        styles.menuItem,
-                        {
-                          backgroundColor: isActive ? theme.colors.primaryLight : theme.colors.surfaceHighlight,
-                          borderColor: isActive ? theme.colors.primary : theme.colors.cardBorder,
-                          borderLeftWidth: isActive ? 4 : 1
-                        }
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.menuIconBox,
-                          {
-                            backgroundColor: isActive ? theme.colors.primary : theme.colors.card
-                          }
-                        ]}
-                      >
-                        <Text style={styles.menuIcon}>{item.icon}</Text>
-                      </View>
-
-                      <Text
-                        style={[
-                          styles.menuLabel,
-                          { color: isActive ? theme.colors.primary : theme.colors.text }
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {item.label}
-                      </Text>
-
-                      {badgeCount > 0 ? (
-                        <View style={styles.drawerBadgePill}>
-                          <Text style={styles.drawerBadgeText}>
-                            {badgeCount > 9 ? '9+' : badgeCount}
-                          </Text>
-                        </View>
-                      ) : isActive ? (
-                        <VitalPulseDot color={theme.colors.primary} size={6} />
-                      ) : (
-                        <Text style={{ color: theme.colors.textMuted, fontSize: 15, fontWeight: '700' }}>›</Text>
-                      )}
-                    </AnimatedScaleButton>
-                  );
-                })}
+                <CompactMenuList
+                  items={MENU_ITEMS.map(item => ({
+                    ...item,
+                    badgeCount: item.badgeKey ? counts[item.badgeKey] : 0
+                  }))}
+                  activeKey={activeTab}
+                  onSelect={handleSelectMenuItem}
+                  theme={theme}
+                  compact
+                />
               </ScrollView>
 
               {/* Drawer Bottom Sign Out */}
@@ -554,49 +512,11 @@ const styles = StyleSheet.create({
   },
   menuScrollContent: {
     padding: 12,
-    gap: 9,
     paddingBottom: 16
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 10
-  },
-  menuIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  menuIcon: {
-    fontSize: 16
-  },
-  menuLabel: {
-    flex: 1,
-    fontSize: 13.5,
-    fontWeight: '800'
-  },
-  drawerBadgePill: {
-    backgroundColor: '#ef4444',
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5
-  },
-  drawerBadgeText: {
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: '900'
   },
   drawerFooter: {
     padding: 12,
+    paddingBottom: 52,
     borderTopWidth: 1
   },
   drawerLogoutBtn: {
