@@ -360,7 +360,9 @@ export default function MainNavigator() {
                   style={styles.drawerAvatarBlock}
                 >
                   <View style={styles.drawerAvatarWrap}>
-                    <Image source={doctorAvatar} style={styles.drawerAvatar} resizeMode="cover" />
+                    <View style={styles.drawerAvatarFrame}>
+                      <Image source={doctorAvatar} style={styles.drawerAvatar} resizeMode="cover" />
+                    </View>
                     <View style={[styles.drawerDotWrap, { backgroundColor: theme.colors.heroBg }]}>
                       <VitalPulseDot color="#34d399" size={6.5} />
                     </View>
@@ -479,12 +481,21 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginBottom: 8
   },
-  drawerAvatar: {
+  drawerAvatarFrame: {
     width: 50,
     height: 50,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#38bdf8'
+    borderColor: '#38bdf8',
+    overflow: 'hidden',
+    position: 'relative'
+  },
+  drawerAvatar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '150%'
   },
   drawerDotWrap: {
     position: 'absolute',

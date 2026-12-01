@@ -15,24 +15,26 @@ export default function Header({ title, subtitle }) {
   return (
     <View style={[styles.wrapper, { backgroundColor: theme.colors.headerBg, borderBottomColor: theme.colors.cardBorder }]}>
       <View style={styles.container}>
-        {/* Centered Profile Picture & Title Stack */}
+        {/* Centered Profile Picture + Title on the Same Line */}
         <View style={styles.centerCol}>
-          <View style={styles.avatarWrapper}>
-            <View style={[styles.avatarRing, { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }]}>
-              <Image
-                source={doctorAvatar}
-                style={styles.avatarImage}
-                resizeMode="cover"
-              />
+          <View style={styles.brandRow}>
+            <View style={styles.avatarWrapper}>
+              <View style={[styles.avatarRing, { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }]}>
+                <Image
+                  source={doctorAvatar}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={[styles.dotBadge, { backgroundColor: theme.colors.headerBg }]}>
+                <VitalPulseDot color={theme.colors.pulse} size={6.5} />
+              </View>
             </View>
-            <View style={[styles.dotBadge, { backgroundColor: theme.colors.headerBg }]}>
-              <VitalPulseDot color={theme.colors.pulse} size={7} />
-            </View>
-          </View>
 
-          <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
-            {title || 'Dr Shiva Singh'}
-          </Text>
+            <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
+              {title || 'Dr Shiva Singh'}
+            </Text>
+          </View>
 
           {subtitle ? (
             <Text style={[styles.subtitle, { color: theme.colors.textMuted }]} numberOfLines={1}>
@@ -84,8 +86,9 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingVertical: 11,
+    minHeight: 68,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative'
@@ -93,30 +96,39 @@ const styles = StyleSheet.create({
   centerCol: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 54
+    paddingHorizontal: 56
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10
   },
   avatarWrapper: {
-    position: 'relative',
-    marginBottom: 6
+    position: 'relative'
   },
   avatarRing: {
-    width: 52,
-    height: 52,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     borderWidth: 2,
-    overflow: 'hidden'
+    overflow: 'hidden',
+    position: 'relative'
   },
   avatarImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
     width: '100%',
-    height: '100%'
+    height: '150%'
   },
   dotBadge: {
     position: 'absolute',
     bottom: -3,
     right: -3,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -124,7 +136,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-    textAlign: 'center'
+    flexShrink: 1
   },
   subtitle: {
     fontSize: 11,
@@ -135,7 +147,6 @@ const styles = StyleSheet.create({
   hamburgerBtn: {
     position: 'absolute',
     right: 16,
-    top: 12,
     width: 44,
     height: 44,
     borderRadius: 14,
