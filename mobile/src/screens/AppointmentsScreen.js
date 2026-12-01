@@ -21,6 +21,7 @@ import {
 } from '../services/api';
 import Header from '../components/Header';
 import StatusBadge from '../components/StatusBadge';
+import { FadeInSlideCard, AnimatedScaleButton } from '../components/MedicalUI';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -278,7 +279,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
               </TouchableOpacity>
             </View>
           ) : (
-            filteredAppointments.map(item => {
+            filteredAppointments.map((item, idx) => {
               const name = item.patientName || item.name || 'Unnamed Patient';
               const phone = item.phone || '';
               const date = item.date || 'Unspecified Date';
@@ -286,13 +287,26 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
               const service = item.service || item.type || 'Clinical Visit';
               const reason = item.reason || item.message || '';
               const status = item.status || 'pending';
+              const accentColor =
+                status === 'confirmed'
+                  ? '#10b981'
+                  : status === 'completed'
+                    ? '#3b82f6'
+                    : status === 'cancelled'
+                      ? '#ef4444'
+                      : '#f59e0b';
 
               return (
+                <FadeInSlideCard key={item.id} index={idx}>
                 <View
-                  key={item.id}
                   style={[
                     styles.card,
-                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      borderLeftWidth: 4,
+                      borderLeftColor: accentColor
+                    }
                   ]}
                 >
                   {/* Top Row: Patient Name & Status */}
@@ -354,7 +368,11 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
 
                     <TouchableOpacity
                       style={[styles.actionBtn, styles.meetBtn]}
-                      onPress={() => Linking.openURL('https://meet.google.com/new')}
+                      onPress={() =>
+                        Linking.openURL('https://meet.google.com').catch(() =>
+                          Alert.alert('Tele-OPD', 'Please open Google Meet directly or check app permissions.')
+                        )
+                      }
                     >
                       <Text style={styles.actionBtnText}>💻 Meet</Text>
                     </TouchableOpacity>
@@ -374,6 +392,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                     </TouchableOpacity>
                   </View>
                 </View>
+                </FadeInSlideCard>
               );
             })
           )}
@@ -381,12 +400,12 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
       )}
 
       {/* Floating Action Button for New Appointment */}
-      <TouchableOpacity
+      <AnimatedScaleButton
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={() => setIsModalVisible(true)}
       >
         <Text style={styles.fabText}>+ Add Patient</Text>
-      </TouchableOpacity>
+      </AnimatedScaleButton>
 
       {/* Status Picker Modal */}
       {statusModalItem && (
@@ -703,14 +722,15 @@ const styles = StyleSheet.create({
   },
   actionBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     paddingTop: 10,
     borderTopWidth: 1,
-    gap: 8
+    gap: 6
   },
   actionBtn: {
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center'

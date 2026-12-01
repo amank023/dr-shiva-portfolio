@@ -21,6 +21,12 @@ import { getStoredApiUrl, setStoredApiUrl } from '../services/storage';
 import { API_PRESETS } from '../config/apiConfig';
 import { getNativeDeviceInfo, showNativeToast } from '../services/nativeDevice';
 import Header from '../components/Header';
+import {
+  FadeInSlideCard,
+  ClinicalCrossIcon,
+  VitalPulseDot,
+  AnimatedScaleButton
+} from '../components/MedicalUI';
 
 export default function SettingsScreen() {
   const { theme, isDark, toggleTheme } = useTheme();
@@ -205,21 +211,29 @@ export default function SettingsScreen() {
         }
       >
         {/* Doctor Identity Profile Card */}
-        <View style={[styles.card, styles.doctorCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          <Image source={doctorAvatar} style={styles.doctorPhoto} resizeMode="cover" />
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={[styles.doctorName, { color: theme.colors.text }]}>Dr. Shiva Singh</Text>
-              <Text style={{ fontSize: 13 }}>🩺</Text>
+        <FadeInSlideCard index={0}>
+          <View style={[styles.card, styles.doctorCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderLeftWidth: 4, borderLeftColor: theme.colors.primary }]}>
+            <View style={{ position: 'relative' }}>
+              <Image source={doctorAvatar} style={styles.doctorPhoto} resizeMode="cover" />
+              <View style={{ position: 'absolute', bottom: -3, right: -3, backgroundColor: theme.colors.surface, borderRadius: 10, padding: 2 }}>
+                <VitalPulseDot color={theme.colors.pulse} size={7} />
+              </View>
             </View>
-            <Text style={[styles.doctorSpec, { color: theme.colors.primary }]}>Critical Care Specialist</Text>
-            <Text style={[styles.doctorCredentials, { color: theme.colors.textMuted }]}>
-              MBBS, B.Sc. CCM · Reg. No. 79855
-            </Text>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.doctorName, { color: theme.colors.text }]}>Dr. Shiva Singh</Text>
+                <ClinicalCrossIcon size={16} color="#ffffff" bg={theme.colors.accent} />
+              </View>
+              <Text style={[styles.doctorSpec, { color: theme.colors.primary }]}>Critical Care Specialist</Text>
+              <Text style={[styles.doctorCredentials, { color: theme.colors.textMuted }]}>
+                MBBS, B.Sc. CCM · Reg. No. 79855
+              </Text>
+            </View>
           </View>
-        </View>
+        </FadeInSlideCard>
 
         {/* Appearance Card */}
+        <FadeInSlideCard index={1}>
         <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
           <Text style={[styles.cardTitle, { color: theme.colors.text }]}>🎨 Appearance</Text>
           <View style={styles.settingRow}>
@@ -237,8 +251,10 @@ export default function SettingsScreen() {
             />
           </View>
         </View>
+        </FadeInSlideCard>
 
         {/* Change Admin Password Card */}
+        <FadeInSlideCard index={2}>
         <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
           <Text style={[styles.cardTitle, { color: theme.colors.text }]}>🔒 Admin Security</Text>
           <Text style={[styles.cardSubtitle, { color: theme.colors.textMuted }]}>
@@ -275,7 +291,7 @@ export default function SettingsScreen() {
             onChangeText={setConfirmPassword}
           />
 
-          <TouchableOpacity
+          <AnimatedScaleButton
             style={[styles.actionBtn, { backgroundColor: theme.colors.primary }]}
             onPress={handleChangePassword}
             disabled={changingPassword}
@@ -285,8 +301,9 @@ export default function SettingsScreen() {
             ) : (
               <Text style={styles.actionBtnText}>Update Master Password</Text>
             )}
-          </TouchableOpacity>
+          </AnimatedScaleButton>
         </View>
+        </FadeInSlideCard>
 
         {/* Server Endpoint Diagnostics Card */}
         <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>

@@ -16,6 +16,7 @@ const doctorAvatar = require('../../assets/doctor.jpg');
 import { useTheme } from '../context/ThemeContext';
 import { getContent, updateContent, resetContent } from '../services/api';
 import Header from '../components/Header';
+import { AnimatedScaleButton } from '../components/MedicalUI';
 
 export default function ContentScreen() {
   const { theme } = useTheme();
@@ -337,15 +338,15 @@ export default function ContentScreen() {
 
           {/* Save & Reset Bottom Action Buttons */}
           <View style={styles.btnRow}>
-            <TouchableOpacity
+            <AnimatedScaleButton
               style={[styles.resetButton, { borderColor: '#ef4444' }]}
               onPress={handleReset}
               disabled={saving}
             >
               <Text style={styles.resetButtonText}>↺ Restore Defaults</Text>
-            </TouchableOpacity>
+            </AnimatedScaleButton>
 
-            <TouchableOpacity
+            <AnimatedScaleButton
               style={[styles.saveButton, { backgroundColor: theme.colors.primary }]}
               onPress={handleSave}
               disabled={saving}
@@ -355,7 +356,7 @@ export default function ContentScreen() {
               ) : (
                 <Text style={styles.saveButtonText}>💾 Save All Changes</Text>
               )}
-            </TouchableOpacity>
+            </AnimatedScaleButton>
           </View>
         </ScrollView>
       )}

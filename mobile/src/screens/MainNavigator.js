@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,9 @@ import {
   ScrollView,
   SafeAreaView,
   Platform,
-  StatusBar
+  StatusBar,
+  Animated,
+  Easing
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { getAdminStats } from '../services/api';
@@ -30,6 +32,61 @@ const TABS = [
   { key: 'settings', label: 'Settings', icon: '⚙️' }
 ];
 
+function AnimatedTabButton({ tab, isActive, badgeCount, theme, onPress }) {
+  const scaleAnim = useRef(new Animated.Value(isActive ? 1.05 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(scaleAnim, {
+      toValue: isActive ? 1.06 : 1,
+      speed: 22,
+      bounciness: 10,
+      useNativeDriver: true
+    }).start();
+  }, [isActive, scaleAnim]);
+
+  return (
+    <TouchableOpacity
+      style={[
+        styles.tabItem,
+        isActive && {
+          backgroundColor: theme.colors.primaryLight,
+          borderRadius: 16
+        }
+      ]}
+      onPress={onPress}
+      activeOpacity={0.75}
+    >
+      <Animated.View style={{ alignItems: 'center', transform: [{ scale: scaleAnim }] }}>
+        <View style={styles.iconWrapper}>
+          <Text style={styles.tabIcon}>{tab.icon}</Text>
+          {badgeCount > 0 && (
+            <View style={styles.badgePill}>
+              <Text style={styles.badgePillText}>
+                {badgeCount > 9 ? '9+' : badgeCount}
+              </Text>
+            </View>
+          )}
+        </View>
+        <Text
+          style={[
+            styles.tabLabel,
+            {
+              color: isActive ? theme.colors.primary : theme.colors.textMuted,
+              fontWeight: isActive ? '800' : '600'
+            }
+          ]}
+          numberOfLines={1}
+        >
+          {tab.label}
+        </Text>
+        {isActive && (
+          <View style={[styles.activeIndicator, { backgroundColor: theme.colors.primary }]} />
+        )}
+      </Animated.View>
+    </TouchableOpacity>
+  );
+}
+
 export default function MainNavigator() {
   const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState('overview');
@@ -40,6 +97,29 @@ export default function MainNavigator() {
 
   // Flag to automatically trigger appointment modal if user tapped quick action
   const [openNewAppointmentModal, setOpenNewAppointmentModal] = useState(false);
+
+  // Smooth screen transition animation on tab switch
+  const screenFade = useRef(new Animated.Value(1)).current;
+  const screenSlide = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    screenFade.setValue(0.35);
+    screenSlide.setValue(10);
+    Animated.parallel([
+      Animated.timing(screenFade, {
+        toValue: 1,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(screenSlide, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      })
+    ]).start();
+  }, [activeTab, screenFade, screenSlide]);
 
   const fetchBadges = async () => {
     try {
@@ -71,7 +151,15 @@ export default function MainNavigator() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.colors.background }]}>
       <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.colors.headerBg} />
-      <View style={styles.contentContainer}>
+      <Animated.View
+        style={[
+          styles.contentContainer,
+          {
+            opacity: screenFade,
+            transform: [{ translateY: screenSlide }]
+          }
+        ]}
+      >
         {activeTab === 'overview' && (
           <OverviewScreen
             onNavigateTab={handleNavigateTab}
@@ -88,15 +176,15 @@ export default function MainNavigator() {
         {activeTab === 'chatlogs' && <ChatLogsScreen />}
         {activeTab === 'content' && <ContentScreen />}
         {activeTab === 'settings' && <SettingsScreen />}
-      </View>
+      </Animated.View>
 
-      {/* Persistent Bottom Tab Navigation Bar */}
+      {/* Persistent Clinical Bottom Tab Navigation Dock */}
       <View
         style={[
           styles.tabBarWrapper,
           {
             backgroundColor: theme.colors.surface,
-            borderTopColor: theme.colors.border
+            borderTopColor: theme.colors.cardBorder
           }
         ]}
       >
@@ -110,47 +198,17 @@ export default function MainNavigator() {
             const badgeCount = tab.badgeKey ? counts[tab.badgeKey] : 0;
 
             return (
-              <TouchableOpacity
+              <AnimatedTabButton
                 key={tab.key}
-                style={[
-                  styles.tabItem,
-                  isActive && {
-                    backgroundColor: theme.colors.primaryLight,
-                    borderRadius: 14
-                  }
-                ]}
+                tab={tab}
+                isActive={isActive}
+                badgeCount={badgeCount}
+                theme={theme}
                 onPress={() => {
                   if (tab.key !== 'appointments') setOpenNewAppointmentModal(false);
                   setActiveTab(tab.key);
                 }}
-                activeOpacity={0.7}
-              >
-                <View style={styles.iconWrapper}>
-                  <Text style={styles.tabIcon}>{tab.icon}</Text>
-                  {badgeCount > 0 && (
-                    <View style={styles.badgePill}>
-                      <Text style={styles.badgePillText}>
-                        {badgeCount > 9 ? '9+' : badgeCount}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    {
-                      color: isActive ? theme.colors.primary : theme.colors.textMuted,
-                      fontWeight: isActive ? '700' : '500'
-                    }
-                  ]}
-                  numberOfLines={1}
-                >
-                  {tab.label}
-                </Text>
-                {isActive && (
-                  <View style={[styles.activeIndicator, { backgroundColor: theme.colors.primary }]} />
-                )}
-              </TouchableOpacity>
+              />
             );
           })}
         </ScrollView>
@@ -169,26 +227,26 @@ const styles = StyleSheet.create({
   },
   tabBarWrapper: {
     borderTopWidth: 1,
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingHorizontal: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 8
+    shadowColor: '#0284c7',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 10
   },
   tabScrollContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 4
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    minWidth: 62
+    paddingVertical: 7,
+    paddingHorizontal: 13,
+    minWidth: 64
   },
   iconWrapper: {
     position: 'relative',
@@ -196,7 +254,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   tabIcon: {
-    fontSize: 20,
+    fontSize: 19,
     marginBottom: 2
   },
   badgePill: {
@@ -209,7 +267,9 @@ const styles = StyleSheet.create({
     height: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#ffffff'
   },
   badgePillText: {
     color: '#ffffff',
@@ -217,11 +277,11 @@ const styles = StyleSheet.create({
     fontWeight: '800'
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     marginTop: 2
   },
   activeIndicator: {
-    width: 14,
+    width: 16,
     height: 3,
     borderRadius: 2,
     marginTop: 3

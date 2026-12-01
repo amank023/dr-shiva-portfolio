@@ -14,6 +14,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { getMessages, updateMessage, deleteMessage } from '../services/api';
 import Header from '../components/Header';
+import { FadeInSlideCard, VitalPulseDot } from '../components/MedicalUI';
 
 export default function MessagesScreen() {
   const { theme } = useTheme();
@@ -199,7 +200,7 @@ export default function MessagesScreen() {
               </Text>
             </View>
           ) : (
-            filteredMessages.map(msg => {
+            filteredMessages.map((msg, idx) => {
               const name = msg.name || msg.senderName || 'Anonymous Sender';
               const email = msg.email || '';
               const phone = msg.phone || '';
@@ -209,8 +210,8 @@ export default function MessagesScreen() {
               const isRead = !!msg.read;
 
               return (
+                <FadeInSlideCard key={msg.id} index={idx}>
                 <View
-                  key={msg.id}
                   style={[
                     styles.card,
                     {
@@ -224,7 +225,7 @@ export default function MessagesScreen() {
                   <View style={styles.cardHeader}>
                     <View style={styles.headerLeft}>
                       <View style={styles.nameRow}>
-                        {!isRead && <View style={[styles.unreadDot, { backgroundColor: theme.colors.primary }]} />}
+                        {!isRead && <VitalPulseDot color={theme.colors.primary} size={7} />}
                         <Text style={[styles.senderName, { color: theme.colors.text }]}>{name}</Text>
                       </View>
                       <Text style={[styles.senderContact, { color: theme.colors.textMuted }]}>
@@ -279,6 +280,7 @@ export default function MessagesScreen() {
                     </TouchableOpacity>
                   </View>
                 </View>
+                </FadeInSlideCard>
               );
             })
           )}

@@ -7,16 +7,24 @@ import {
   RefreshControl,
   TouchableOpacity,
   Linking,
-  ActivityIndicator
+  ActivityIndicator,
+  Alert
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { getAdminStats } from '../services/api';
 import Header from '../components/Header';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
+import {
+  AnimatedScaleButton,
+  FadeInSlideCard,
+  EcgMonitorBar,
+  VitalPulseDot,
+  ClinicalCrossIcon
+} from '../components/MedicalUI';
 
 export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,16 +67,27 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
   const recentApts = stats?.recent?.appointments || [];
   const recentMsgs = stats?.recent?.messages || [];
 
+  const getInitials = (name) => {
+    if (!name) return 'P';
+    return name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(part => part[0].toUpperCase())
+      .join('');
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header
-        title="Admin Control Center"
-        subtitle="Dr. Shiva Singh"
+        title="Clinical Command"
+        subtitle="Dr. Shiva Singh · Critical Care"
         engine={stats?.engine}
       />
 
       <ScrollView
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -79,70 +98,158 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
           />
         }
       >
+        {/* Executive Doctor Telemetry Banner */}
+        <FadeInSlideCard index={0}>
+          <View style={[
+            styles.heroCard,
+            {
+              backgroundColor: theme.colors.heroBg,
+              borderColor: theme.colors.heroBorder
+            }
+          ]}>
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroTitleGroup}>
+                <View style={styles.heroBadgeRow}>
+                  <ClinicalCrossIcon size={18} color="#ffffff" bg="#0ea5e9" />
+                  <Text style={styles.heroDeptTag}>CRITICAL CARE & INTERNAL MEDICINE</Text>
+                </View>
+                <Text style={styles.heroHeading}>Practice Overview</Text>
+              </View>
+              <View style={styles.heroLivePill}>
+                <VitalPulseDot color="#34d399" size={6} />
+                <Text style={styles.heroLiveText}>ACTIVE</Text>
+              </View>
+            </View>
+
+            {/* Animated ECG Pulse Line */}
+            <View style={styles.heroEcgBox}>
+              <EcgMonitorBar
+                label="OPD & ICU TELEMETRY"
+                accentColor="#34d399"
+                trackColor="rgba(255,255,255,0.14)"
+                textColor="#bae6fd"
+              />
+            </View>
+
+            {/* Quick Summary Telemetry Strip */}
+            <View style={styles.heroFooterRow}>
+              <View style={[styles.heroStatChip, { backgroundColor: theme.colors.heroSurface }]}>
+                <Text style={styles.heroChipVal}>{counts.pendingAppointments || 0}</Text>
+                <Text style={styles.heroChipLbl}>Pending Visits</Text>
+              </View>
+              <View style={[styles.heroStatChip, { backgroundColor: theme.colors.heroSurface }]}>
+                <Text style={styles.heroChipVal}>{counts.unreadMessages || 0}</Text>
+                <Text style={styles.heroChipLbl}>Unread Inbox</Text>
+              </View>
+              <View style={[styles.heroStatChip, { backgroundColor: theme.colors.heroSurface }]}>
+                <Text style={styles.heroChipVal}>{counts.avgRating || '4.8'}★</Text>
+                <Text style={styles.heroChipLbl}>Patient Rating</Text>
+              </View>
+            </View>
+          </View>
+        </FadeInSlideCard>
+
         {/* Quick Action Clinical Toolbar */}
-        <View style={styles.quickBar}>
-          <TouchableOpacity
-            style={[styles.quickBtn, { backgroundColor: theme.colors.primary }]}
-            onPress={onOpenNewAppointment}
-          >
-            <Text style={styles.quickBtnIcon}>📅</Text>
-            <Text style={styles.quickBtnText}>Book Visit</Text>
-          </TouchableOpacity>
+        <FadeInSlideCard index={1}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
+            CLINICAL QUICK ACTIONS
+          </Text>
+          <View style={styles.quickBar}>
+            <AnimatedScaleButton
+              style={[styles.quickBtn, { backgroundColor: theme.colors.primary }]}
+              onPress={onOpenNewAppointment}
+            >
+              <View style={styles.quickIconCircle}>
+                <Text style={styles.quickBtnIcon}>📅</Text>
+              </View>
+              <Text style={styles.quickBtnText}>Book Visit</Text>
+            </AnimatedScaleButton>
 
-          <TouchableOpacity
-            style={[styles.quickBtn, { backgroundColor: '#10b981' }]}
-            onPress={() => Linking.openURL('https://wa.me/919889527343')}
-          >
-            <Text style={styles.quickBtnIcon}>💬</Text>
-            <Text style={styles.quickBtnText}>WhatsApp</Text>
-          </TouchableOpacity>
+            <AnimatedScaleButton
+              style={[styles.quickBtn, { backgroundColor: '#059669' }]}
+              onPress={() =>
+                Linking.openURL('https://wa.me/919889527343').catch(() =>
+                  Alert.alert('WhatsApp Unavailable', 'Could not open WhatsApp on this device.')
+                )
+              }
+            >
+              <View style={styles.quickIconCircle}>
+                <Text style={styles.quickBtnIcon}>💬</Text>
+              </View>
+              <Text style={styles.quickBtnText}>WhatsApp</Text>
+            </AnimatedScaleButton>
 
-          <TouchableOpacity
-            style={[styles.quickBtn, { backgroundColor: '#0d9488' }]}
-            onPress={() => Linking.openURL('https://meet.google.com/new')}
-          >
-            <Text style={styles.quickBtnIcon}>💻</Text>
-            <Text style={styles.quickBtnText}>Meet Room</Text>
-          </TouchableOpacity>
+            <AnimatedScaleButton
+              style={[styles.quickBtn, { backgroundColor: '#0d9488' }]}
+              onPress={() =>
+                Linking.openURL('https://meet.google.com').catch(() =>
+                  Alert.alert('Tele-OPD', 'Please open Google Meet directly or check app permissions.')
+                )
+              }
+            >
+              <View style={styles.quickIconCircle}>
+                <Text style={styles.quickBtnIcon}>🩺</Text>
+              </View>
+              <Text style={styles.quickBtnText}>Tele-OPD</Text>
+            </AnimatedScaleButton>
 
-          <TouchableOpacity
-            style={[styles.quickBtn, { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.cardBorder }]}
-            onPress={() => onNavigateTab('settings')}
-          >
-            <Text style={styles.quickBtnIcon}>⚙️</Text>
-            <Text style={[styles.quickBtnText, { color: theme.colors.text }]}>Settings</Text>
-          </TouchableOpacity>
-        </View>
+            <AnimatedScaleButton
+              style={[
+                styles.quickBtn,
+                {
+                  backgroundColor: theme.colors.card,
+                  borderWidth: 1,
+                  borderColor: theme.colors.cardBorder
+                }
+              ]}
+              onPress={() => onNavigateTab('settings')}
+            >
+              <View style={[styles.quickIconCircle, { backgroundColor: theme.colors.surfaceHighlight }]}>
+                <Text style={styles.quickBtnIcon}>⚙️</Text>
+              </View>
+              <Text style={[styles.quickBtnText, { color: theme.colors.text }]}>Settings</Text>
+            </AnimatedScaleButton>
+          </View>
+        </FadeInSlideCard>
 
-        {/* KPI Cards Grid */}
+        {/* 2x2 KPI Telemetry Grid */}
         <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
-          PRACTICE PERFORMANCE
+          PRACTICE METRICS
         </Text>
 
-        <View style={styles.kpiGrid}>
+        <View style={styles.kpiRow}>
           <StatCard
+            index={1}
+            compact
             title="Appointments"
             value={counts.totalAppointments}
-            subtitle={`${counts.confirmedAppointments || 0} confirmed · ${counts.completedAppointments || 0} completed`}
+            subtitle={`${counts.confirmedAppointments || 0} confirmed`}
             icon="🩺"
             color={theme.colors.primary}
-            badge={counts.pendingAppointments > 0 ? `${counts.pendingAppointments} pending` : null}
+            badge={counts.pendingAppointments > 0 ? `${counts.pendingAppointments} new` : null}
             onPress={() => onNavigateTab('appointments')}
           />
 
           <StatCard
-            title="Patient Feedback"
-            value={`${counts.avgRating}★`}
-            subtitle={`${counts.totalReviews} verified reviews`}
+            index={2}
+            compact
+            title="Reviews"
+            value={counts.avgRating || '4.8'}
+            suffix="★"
+            subtitle={`${counts.totalReviews} verified`}
             icon="⭐"
             color="#f59e0b"
             onPress={() => onNavigateTab('reviews')}
           />
+        </View>
 
+        <View style={[styles.kpiRow, { marginBottom: 18 }]}>
           <StatCard
+            index={3}
+            compact
             title="Inquiries"
             value={counts.totalMessages}
-            subtitle={counts.unreadMessages > 0 ? `${counts.unreadMessages} unread inquiries` : 'All caught up'}
+            subtitle={counts.unreadMessages > 0 ? `${counts.unreadMessages} unread` : 'All read'}
             icon="✉️"
             color="#3b82f6"
             badge={counts.unreadMessages > 0 ? `${counts.unreadMessages} new` : null}
@@ -150,9 +257,11 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
           />
 
           <StatCard
-            title="24/7 Virtual Bot"
+            index={4}
+            compact
+            title="24/7 AI Bot"
             value={counts.totalChatLogs}
-            subtitle="Automated patient interactions"
+            subtitle="Patient chats"
             icon="🤖"
             color="#10b981"
             onPress={() => onNavigateTab('chatlogs')}
@@ -178,40 +287,61 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
             <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No recent consultations booked yet.</Text>
           </View>
         ) : (
-          recentApts.map(apt => (
-            <TouchableOpacity
-              key={apt.id || apt.apt_id}
-              style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}
-              onPress={() => onNavigateTab('appointments')}
-            >
-              <View style={styles.itemTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.itemName, { color: theme.colors.text }]}>{apt.name}</Text>
-                  <Text style={[styles.itemMeta, { color: theme.colors.textMuted }]}>
-                    {apt.phone} {apt.age ? `· ${apt.age} yrs` : ''} {apt.type ? `· ${apt.type}` : ''}
-                  </Text>
+          recentApts.map((apt, idx) => (
+            <FadeInSlideCard key={apt.id || apt.apt_id || idx} index={idx + 3}>
+              <AnimatedScaleButton
+                scaleTo={0.98}
+                style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}
+                onPress={() => onNavigateTab('appointments')}
+              >
+                <View style={styles.itemTop}>
+                  <View style={styles.patientRowLeft}>
+                    <View style={[styles.initialsAvatar, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}>
+                      <Text style={[styles.initialsText, { color: theme.colors.primary }]}>
+                        {getInitials(apt.name || apt.patientName)}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.itemName, { color: theme.colors.text }]} numberOfLines={1}>
+                        {apt.name || apt.patientName}
+                      </Text>
+                      <Text style={[styles.itemMeta, { color: theme.colors.textMuted }]} numberOfLines={1}>
+                        {apt.phone} {apt.age ? `· ${apt.age} yrs` : ''} {apt.type ? `· ${apt.type}` : ''}
+                      </Text>
+                    </View>
+                  </View>
+                  <StatusBadge status={apt.status} />
                 </View>
-                <StatusBadge status={apt.status} />
-              </View>
-              <View style={styles.itemBottom}>
-                <Text style={[styles.itemTime, { color: theme.colors.primary }]}>
-                  📅 {apt.date} at {apt.time_slot}
-                </Text>
-                {apt.phone ? (
-                  <TouchableOpacity
-                    onPress={() => Linking.openURL(`tel:${apt.phone}`)}
-                    style={[styles.smallCallBtn, { backgroundColor: theme.colors.primaryLight }]}
-                  >
-                    <Text style={{ color: theme.colors.primary, fontSize: 11, fontWeight: '700' }}>Call 📞</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            </TouchableOpacity>
+
+                <View style={[styles.itemBottom, { borderTopColor: theme.colors.surfaceHighlight }]}>
+                  <Text style={[styles.itemTime, { color: theme.colors.primary }]}>
+                    📅 {apt.date} · {apt.time_slot || apt.time || 'OPD'}
+                  </Text>
+                  {apt.phone ? (
+                    <TouchableOpacity
+                      onPress={() =>
+                        Linking.openURL(`tel:${apt.phone}`).catch(() =>
+                          Alert.alert('Dialer Error', 'Cannot launch phone dialer.')
+                        )
+                      }
+                      style={[
+                        styles.smallCallBtn,
+                        { backgroundColor: isDark ? '#064e3b' : '#dcfce7' }
+                      ]}
+                    >
+                      <Text style={{ color: isDark ? '#6ee7b7' : '#059669', fontSize: 11, fontWeight: '800' }}>
+                        📞 Call
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </AnimatedScaleButton>
+            </FadeInSlideCard>
           ))
         )}
 
         {/* Recent Messages Section */}
-        <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+        <View style={[styles.sectionHeader, { marginTop: 14 }]}>
           <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginBottom: 0 }]}>
             LATEST INQUIRIES
           </Text>
@@ -227,31 +357,49 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
             <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No incoming inquiries.</Text>
           </View>
         ) : (
-          recentMsgs.map(msg => (
-            <TouchableOpacity
-              key={msg.id}
-              style={[
-                styles.itemCard,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderColor: msg.read ? theme.colors.cardBorder : theme.colors.primary
-                }
-              ]}
-              onPress={() => onNavigateTab('messages')}
-            >
-              <View style={styles.itemTop}>
-                <Text style={[styles.itemName, { color: theme.colors.text }]}>{msg.name}</Text>
-                {!msg.read && (
-                  <View style={[styles.unreadDot, { backgroundColor: theme.colors.danger }]} />
-                )}
-              </View>
-              <Text numberOfLines={1} style={[styles.msgSubject, { color: theme.colors.textSecondary }]}>
-                {msg.subject || 'Consultation inquiry'}
-              </Text>
-              <Text numberOfLines={2} style={[styles.msgBody, { color: theme.colors.textMuted }]}>
-                {msg.message}
-              </Text>
-            </TouchableOpacity>
+          recentMsgs.map((msg, idx) => (
+            <FadeInSlideCard key={msg.id || idx} index={idx + 4}>
+              <AnimatedScaleButton
+                scaleTo={0.98}
+                style={[
+                  styles.itemCard,
+                  {
+                    backgroundColor: theme.colors.card,
+                    borderColor: msg.read ? theme.colors.cardBorder : theme.colors.primary,
+                    borderLeftWidth: msg.read ? 1 : 4
+                  }
+                ]}
+                onPress={() => onNavigateTab('messages')}
+              >
+                <View style={styles.itemTop}>
+                  <View style={styles.patientRowLeft}>
+                    <View style={[
+                      styles.initialsAvatar,
+                      {
+                        backgroundColor: msg.read ? theme.colors.surfaceHighlight : theme.colors.primaryLight,
+                        borderColor: msg.read ? theme.colors.border : theme.colors.primary
+                      }
+                    ]}>
+                      <Text style={[styles.initialsText, { color: msg.read ? theme.colors.textSecondary : theme.colors.primary }]}>
+                        {getInitials(msg.name)}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.itemName, { color: theme.colors.text }]} numberOfLines={1}>
+                        {msg.name}
+                      </Text>
+                      <Text numberOfLines={1} style={[styles.msgSubject, { color: theme.colors.textSecondary }]}>
+                        {msg.subject || 'Consultation inquiry'}
+                      </Text>
+                    </View>
+                  </View>
+                  {!msg.read && <VitalPulseDot color={theme.colors.danger} size={7} />}
+                </View>
+                <Text numberOfLines={2} style={[styles.msgBody, { color: theme.colors.textMuted }]}>
+                  {msg.message}
+                </Text>
+              </AnimatedScaleButton>
+            </FadeInSlideCard>
           ))
         )}
       </ScrollView>
@@ -261,7 +409,89 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 40 },
+  content: { padding: 16, paddingBottom: 36 },
+  heroCard: {
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 1,
+    marginBottom: 18,
+    shadowColor: '#0284c7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 6
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 12
+  },
+  heroTitleGroup: { flex: 1 },
+  heroBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4
+  },
+  heroDeptTag: {
+    color: '#7dd3fc',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.9
+  },
+  heroHeading: {
+    color: '#ffffff',
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: -0.4
+  },
+  heroLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    borderColor: '#10b981',
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12
+  },
+  heroLiveText: {
+    color: '#6ee7b7',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.6
+  },
+  heroEcgBox: {
+    marginBottom: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.18)'
+  },
+  heroFooterRow: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  heroStatChip: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    alignItems: 'center'
+  },
+  heroChipVal: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '900'
+  },
+  heroChipLbl: {
+    color: '#bae6fd',
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 1
+  },
   quickBar: {
     flexDirection: 'row',
     gap: 8,
@@ -269,27 +499,43 @@ const styles = StyleSheet.create({
   },
   quickBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingVertical: 11,
+    borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2
   },
-  quickBtnIcon: { fontSize: 18, marginBottom: 2 },
-  quickBtnText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
+  quickIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 5
+  },
+  quickBtnIcon: { fontSize: 16 },
+  quickBtnText: { color: '#ffffff', fontSize: 10.5, fontWeight: '800' },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
-    marginTop: 8
+    marginTop: 4
   },
   sectionTitle: {
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.8,
-    marginBottom: 12
+    letterSpacing: 0.9,
+    marginBottom: 10
   },
-  kpiGrid: {
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 10,
     marginBottom: 10
   },
   emptyBox: {
@@ -301,50 +547,71 @@ const styles = StyleSheet.create({
   },
   itemCard: {
     padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
-    marginBottom: 10
+    marginBottom: 10,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2
   },
   itemTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6
+    marginBottom: 8,
+    gap: 8
+  },
+  patientRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1
+  },
+  initialsAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  initialsText: {
+    fontSize: 13,
+    fontWeight: '900'
   },
   itemName: {
-    fontSize: 14,
-    fontWeight: '700'
+    fontSize: 14.5,
+    fontWeight: '800'
   },
   itemMeta: {
     fontSize: 11,
-    marginTop: 2
+    marginTop: 1.5
   },
   itemBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6
+    paddingTop: 8,
+    borderTopWidth: 1
   },
   itemTime: {
     fontSize: 12,
-    fontWeight: '600'
+    fontWeight: '700'
   },
   smallCallBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 9
   },
   msgSubject: {
     fontSize: 12,
     fontWeight: '600',
-    marginBottom: 2
+    marginTop: 1
   },
   msgBody: {
-    fontSize: 11
+    fontSize: 11.5,
+    lineHeight: 16
   }
 });

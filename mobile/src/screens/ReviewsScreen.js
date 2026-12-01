@@ -20,6 +20,7 @@ import {
   resetReviews
 } from '../services/api';
 import Header from '../components/Header';
+import { FadeInSlideCard, AnimatedScaleButton } from '../components/MedicalUI';
 
 export default function ReviewsScreen() {
   const { theme } = useTheme();
@@ -283,7 +284,7 @@ export default function ReviewsScreen() {
               </Text>
             </View>
           ) : (
-            filteredReviews.map(item => {
+            filteredReviews.map((item, idx) => {
               const name = item.name || 'Verified Patient';
               const role = item.role || item.treatment || 'Patient';
               const rating = Number(item.rating) || 5;
@@ -291,11 +292,16 @@ export default function ReviewsScreen() {
               const isVerified = item.verified !== false;
 
               return (
+                <FadeInSlideCard key={item.id} index={idx}>
                 <View
-                  key={item.id}
                   style={[
                     styles.card,
-                    { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
+                    {
+                      backgroundColor: theme.colors.surface,
+                      borderColor: theme.colors.border,
+                      borderLeftWidth: 4,
+                      borderLeftColor: isVerified ? theme.colors.success : theme.colors.danger
+                    }
                   ]}
                 >
                   {/* Card Header: Name, Stars & Verified Pill */}
@@ -309,11 +315,15 @@ export default function ReviewsScreen() {
                       <TouchableOpacity
                         style={[
                           styles.verifiedBadge,
-                          { backgroundColor: isVerified ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)' }
+                          {
+                            backgroundColor: isVerified ? theme.colors.successLight : theme.colors.dangerLight,
+                            borderColor: isVerified ? theme.colors.success : theme.colors.danger,
+                            borderWidth: 1
+                          }
                         ]}
                         onPress={() => handleToggleVerified(item.id, isVerified)}
                       >
-                        <Text style={[styles.verifiedBadgeText, { color: isVerified ? '#10b981' : '#ef4444' }]}>
+                        <Text style={[styles.verifiedBadgeText, { color: isVerified ? theme.colors.success : theme.colors.danger }]}>
                           {isVerified ? '✓ Verified' : '✕ Hidden'}
                         </Text>
                       </TouchableOpacity>
@@ -354,6 +364,7 @@ export default function ReviewsScreen() {
                     </TouchableOpacity>
                   </View>
                 </View>
+                </FadeInSlideCard>
               );
             })
           )}
@@ -361,12 +372,12 @@ export default function ReviewsScreen() {
       )}
 
       {/* Floating Add Review Button */}
-      <TouchableOpacity
+      <AnimatedScaleButton
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={handleOpenAdd}
       >
         <Text style={styles.fabText}>+ Add Review</Text>
-      </TouchableOpacity>
+      </AnimatedScaleButton>
 
       {/* Add / Edit Review Modal */}
       <Modal

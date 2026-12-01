@@ -13,6 +13,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { getChatLogs, deleteChatLog, clearChatLogs } from '../services/api';
 import Header from '../components/Header';
+import { FadeInSlideCard } from '../components/MedicalUI';
 
 export default function ChatLogsScreen() {
   const { theme } = useTheme();
@@ -159,15 +160,15 @@ export default function ChatLogsScreen() {
               </Text>
             </View>
           ) : (
-            filteredLogs.map(item => {
+            filteredLogs.map((item, idx) => {
               const userQuery = item.userMessage || item.query || item.message || '(Empty user query)';
               const botReply = item.botReply || item.response || item.reply || '(No bot response recorded)';
               const intent = item.intent || item.step || 'Consultation Help';
               const date = item.timestamp || item.createdAt ? new Date(item.timestamp || item.createdAt).toLocaleString() : '';
 
               return (
+                <FadeInSlideCard key={item.id} index={idx}>
                 <View
-                  key={item.id}
                   style={[
                     styles.card,
                     { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }
@@ -201,6 +202,7 @@ export default function ChatLogsScreen() {
                     <Text style={[styles.bubbleText, { color: theme.colors.text }]}>{botReply}</Text>
                   </View>
                 </View>
+                </FadeInSlideCard>
               );
             })
           )}

@@ -9,11 +9,15 @@ const LightTheme = {
     primaryLight: '#e0f2fe',
     primaryDark: '#0369a1',
     accent: '#0d9488',
-    background: '#f1f5f9',
+    accentLight: '#ccfbf1',
+    heroBg: '#0c4a6e',
+    heroSurface: '#075985',
+    heroBorder: '#0284c7',
+    background: '#f2f6fb',
     surface: '#ffffff',
     surfaceHighlight: '#f8fafc',
     card: '#ffffff',
-    cardBorder: '#e2e8f0',
+    cardBorder: '#dce6f2',
     border: '#cbd5e1',
     headerBg: '#ffffff',
     text: '#0f172a',
@@ -27,9 +31,10 @@ const LightTheme = {
     dangerLight: '#fee2e2',
     info: '#2563eb',
     infoLight: '#dbeafe',
-    badgeBg: '#e2e8f0',
-    inputBg: '#ffffff',
-    inputBorder: '#cbd5e1'
+    badgeBg: '#eef4fb',
+    inputBg: '#f8fafc',
+    inputBorder: '#cbd5e1',
+    pulse: '#10b981'
   }
 };
 
@@ -40,15 +45,19 @@ const DarkTheme = {
     primaryLight: '#0f2d4a',
     primaryDark: '#0284c7',
     accent: '#2dd4bf',
-    background: '#0a0f1d',
-    surface: '#141d2f',
-    surfaceHighlight: '#1c283f',
-    card: '#141d2f',
-    cardBorder: '#253552',
-    border: '#253552',
-    headerBg: '#0e1626',
+    accentLight: '#134e4a',
+    heroBg: '#0f1e36',
+    heroSurface: '#152847',
+    heroBorder: '#1e3a5f',
+    background: '#070d19',
+    surface: '#111b2e',
+    surfaceHighlight: '#182640',
+    card: '#111b2e',
+    cardBorder: '#1f3150',
+    border: '#233658',
+    headerBg: '#0b1322',
     text: '#f8fafc',
-    textSecondary: '#94a3b8',
+    textSecondary: '#cbd5e1',
     textMuted: '#64748b',
     success: '#34d399',
     successLight: '#064e3b',
@@ -58,9 +67,10 @@ const DarkTheme = {
     dangerLight: '#7f1d1d',
     info: '#60a5fa',
     infoLight: '#1e3a8a',
-    badgeBg: '#1c283f',
-    inputBg: '#1c283f',
-    inputBorder: '#2d4063'
+    badgeBg: '#182640',
+    inputBg: '#182640',
+    inputBorder: '#2a4168',
+    pulse: '#34d399'
   }
 };
 

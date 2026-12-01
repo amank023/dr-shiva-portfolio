@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 // Current active development machine IP
-export const CURRENT_HOST_IP = '10.235.130.191';
+export const CURRENT_HOST_IP = '192.168.29.33';
 
 // Preset endpoints based on device environment
 export const PRESET_ENDPOINTS = [

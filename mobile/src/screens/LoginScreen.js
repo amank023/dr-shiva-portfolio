@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,22 +12,32 @@ import {
   KeyboardAvoidingView,
   Platform,
   StatusBar,
-  Image
+  Image,
+  Animated,
+  Easing
 } from 'react-native';
 
-const doctorAvatar = require('../../assets/doctor.jpg');
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { getStoredApiUrl, setStoredApiUrl } from '../services/storage';
 import { PRESET_ENDPOINTS } from '../config/apiConfig';
 import { checkHealth, autoDiscoverWorkingUrl } from '../services/api';
+import {
+  AnimatedScaleButton,
+  EcgMonitorBar,
+  VitalPulseDot,
+  ClinicalCrossIcon
+} from '../components/MedicalUI';
+
+const doctorAvatar = require('../../assets/doctor.jpg');
 
 export default function LoginScreen() {
   const { login } = useAuth();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Server settings modal
@@ -35,6 +45,47 @@ export default function LoginScreen() {
   const [apiUrl, setApiUrl] = useState('');
   const [pingStatus, setPingStatus] = useState(null);
   const [pinging, setPinging] = useState(false);
+
+  // Animations
+  const haloScale = useRef(new Animated.Value(1)).current;
+  const cardSlide = useRef(new Animated.Value(20)).current;
+  const cardFade = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(cardFade, {
+        toValue: 1,
+        duration: 450,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(cardSlide, {
+        toValue: 0,
+        duration: 450,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      })
+    ]).start();
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(haloScale, {
+          toValue: 1.07,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true
+        }),
+        Animated.timing(haloScale, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true
+        })
+      ])
+    );
+    pulseLoop.start();
+    return () => pulseLoop.stop();
+  }, [haloScale, cardFade, cardSlide]);
 
   useEffect(() => {
     (async () => {
@@ -120,33 +171,90 @@ export default function LoginScreen() {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
       <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.colors.background} />
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Glow decoration header */}
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {/* Clinical Medical Header Area */}
         <View style={styles.headerArea}>
-          <View style={[styles.avatarGlow, { backgroundColor: theme.colors.primaryLight }]}>
-            <View style={[styles.avatarBox, { borderColor: theme.colors.primary, borderWidth: 2 }]}>
+          <View style={styles.avatarContainer}>
+            <Animated.View
+              style={[
+                styles.avatarGlow,
+                {
+                  backgroundColor: theme.colors.primaryLight,
+                  borderColor: `${theme.colors.primary}40`,
+                  transform: [{ scale: haloScale }]
+                }
+              ]}
+            />
+            <View style={[styles.avatarBox, { borderColor: theme.colors.primary }]}>
               <Image source={doctorAvatar} style={styles.avatarImage} resizeMode="cover" />
             </View>
+            <View style={[styles.badgeOverlay, { backgroundColor: theme.colors.background }]}>
+              <ClinicalCrossIcon size={20} color="#ffffff" bg={theme.colors.accent} />
+            </View>
           </View>
+
+          <View style={[styles.portalPill, { backgroundColor: theme.colors.primaryLight, borderColor: `${theme.colors.primary}50` }]}>
+            <VitalPulseDot color={theme.colors.pulse} size={6} />
+            <Text style={[styles.portalPillText, { color: theme.colors.primary }]}>
+              CLINICAL COMMAND PORTAL
+            </Text>
+          </View>
+
           <Text style={[styles.title, { color: theme.colors.text }]}>
             Dr. Shiva <Text style={{ color: theme.colors.primary }}>Singh</Text>
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
-            Critical Care Specialist · Mobile Admin Portal
+            MBBS, B.Sc. CCM · Critical Care Specialist
           </Text>
+
+          <View style={[styles.ecgBanner, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
+            <EcgMonitorBar
+              label="ENCRYPTED ADMIN GATEWAY"
+              accentColor={theme.colors.accent}
+              trackColor={theme.colors.surfaceHighlight}
+              textColor={theme.colors.textSecondary}
+            />
+          </View>
         </View>
 
-        {/* Card Form */}
-        <View style={[styles.card, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
-          <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
-            SECURITY MASTER KEY
-          </Text>
-          <View style={[styles.inputRow, { backgroundColor: theme.colors.inputBg, borderColor: theme.colors.inputBorder }]}>
+        {/* Animated Card Form */}
+        <Animated.View
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.cardBorder,
+              opacity: cardFade,
+              transform: [{ translateY: cardSlide }]
+            }
+          ]}
+        >
+          <View style={styles.cardHeaderRow}>
+            <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
+              SECURITY MASTER KEY
+            </Text>
+            <Text style={[styles.regTag, { color: theme.colors.accent }]}>
+              Reg #79855
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.inputRow,
+              {
+                backgroundColor: theme.colors.inputBg,
+                borderColor: isFocused ? theme.colors.primary : theme.colors.inputBorder,
+                borderWidth: isFocused ? 1.5 : 1
+              }
+            ]}
+          >
             <TextInput
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
-              placeholder="Enter admin password…"
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              placeholder="Enter doctor master key…"
               placeholderTextColor={theme.colors.textMuted}
               style={[styles.input, { color: theme.colors.text }]}
               autoCapitalize="none"
@@ -158,7 +266,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
+          <AnimatedScaleButton
             style={[styles.loginBtn, { backgroundColor: theme.colors.primary }]}
             onPress={handleLogin}
             disabled={loading}
@@ -166,13 +274,13 @@ export default function LoginScreen() {
             {loading ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.loginBtnText}>Unlock Control Center →</Text>
+              <Text style={styles.loginBtnText}>Unlock Clinical Dashboard →</Text>
             )}
-          </TouchableOpacity>
-        </View>
+          </AnimatedScaleButton>
+        </Animated.View>
 
         {/* Server Endpoint Bar */}
-        <TouchableOpacity
+        <AnimatedScaleButton
           style={[styles.serverBar, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}
           onPress={() => setModalVisible(true)}
         >
@@ -184,10 +292,12 @@ export default function LoginScreen() {
               {apiUrl || 'Not configured'}
             </Text>
           </View>
-          <Text style={[styles.serverConfigBtn, { color: theme.colors.primary }]}>
-            Configure ⚙️
-          </Text>
-        </TouchableOpacity>
+          <View style={[styles.configBadge, { backgroundColor: theme.colors.primaryLight }]}>
+            <Text style={[styles.serverConfigBtn, { color: theme.colors.primary }]}>
+              Configure ⚙️
+            </Text>
+          </View>
+        </AnimatedScaleButton>
       </ScrollView>
 
       {/* Backend Settings Modal */}
@@ -268,7 +378,7 @@ export default function LoginScreen() {
                 onPress={handleAutoDetect}
                 disabled={pinging}
               >
-                <Text style={{ color: theme.dark ? '#6ee7b7' : '#059669', fontWeight: '700' }}>⚡ Auto-Detect</Text>
+                <Text style={{ color: theme.dark ? '#6ee7b7' : '#059669', fontWeight: '700', fontSize: 12 }}>⚡ Auto-Detect</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalTestBtn, { borderColor: theme.colors.primary, backgroundColor: theme.colors.surfaceHighlight }]}
@@ -278,7 +388,7 @@ export default function LoginScreen() {
                 {pinging ? (
                   <ActivityIndicator size="small" color={theme.colors.primary} />
                 ) : (
-                  <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Ping Test 🩺</Text>
+                  <Text style={{ color: theme.colors.primary, fontWeight: '700', fontSize: 12 }}>Ping Test 🩺</Text>
                 )}
               </TouchableOpacity>
               <TouchableOpacity
@@ -288,7 +398,7 @@ export default function LoginScreen() {
                   setModalVisible(false);
                 }}
               >
-                <Text style={{ color: '#ffffff', fontWeight: '700' }}>Save & Close</Text>
+                <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 12 }}>Save & Close</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -307,104 +417,162 @@ const styles = StyleSheet.create({
   },
   headerArea: {
     alignItems: 'center',
-    marginBottom: 28
+    marginBottom: 22
+  },
+  avatarContainer: {
+    width: 102,
+    height: 102,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+    position: 'relative'
   },
   avatarGlow: {
-    width: 90,
-    height: 90,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16
+    position: 'absolute',
+    width: 98,
+    height: 98,
+    borderRadius: 34,
+    borderWidth: 1.5
   },
   avatarBox: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 8,
-    overflow: 'hidden'
+    width: 78,
+    height: 78,
+    borderRadius: 26,
+    borderWidth: 2.5,
+    overflow: 'hidden',
+    elevation: 8
   },
   avatarImage: {
     width: '100%',
     height: '100%'
   },
+  badgeOverlay: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    padding: 3,
+    borderRadius: 10
+  },
+  portalPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 10
+  },
+  portalPillText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.9
+  },
   title: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5
+    fontSize: 27,
+    fontWeight: '900',
+    letterSpacing: -0.6
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: 12.5,
     marginTop: 4,
-    textAlign: 'center'
+    textAlign: 'center',
+    fontWeight: '600'
+  },
+  ecgBanner: {
+    width: '100%',
+    marginTop: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1
   },
   card: {
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 10
+    elevation: 5,
+    shadowColor: '#0284c7',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8
   },
   label: {
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 8
+    letterSpacing: 1
+  },
+  regTag: {
+    fontSize: 10,
+    fontWeight: '800'
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,
     marginBottom: 16
   },
   input: {
     flex: 1,
-    height: 48,
-    fontSize: 15
+    height: 50,
+    fontSize: 15,
+    fontWeight: '600'
   },
   eyeBtn: {
     padding: 6
   },
   loginBtn: {
-    height: 50,
-    borderRadius: 14,
+    height: 52,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 2
+    shadowColor: '#0284c7',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4
   },
   loginBtnText: {
     color: '#ffffff',
     fontSize: 15,
-    fontWeight: '700'
+    fontWeight: '800',
+    letterSpacing: 0.2
   },
   serverBar: {
-    marginTop: 24,
+    marginTop: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1
   },
   serverLabel: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '800',
     letterSpacing: 0.6
   },
   serverUrl: {
     fontSize: 12,
+    fontWeight: '600',
     marginTop: 2
   },
-  serverConfigBtn: {
-    fontSize: 12,
-    fontWeight: '700',
+  configBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
     marginLeft: 10
+  },
+  serverConfigBtn: {
+    fontSize: 11.5,
+    fontWeight: '800'
   },
   modalOverlay: {
     flex: 1,
@@ -457,7 +625,7 @@ const styles = StyleSheet.create({
   },
   modalBtnRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     marginTop: 6
   },
   modalTestBtn: {
