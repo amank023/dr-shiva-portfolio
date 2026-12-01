@@ -82,6 +82,8 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header
         title="Dr Shiva Singh"
+        subtitle="Critical Care Specialist"
+        engine={stats?.engine}
       />
 
       <ScrollView
