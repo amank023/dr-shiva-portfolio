@@ -1,14 +1,17 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
-import { VitalPulseDot, ClinicalCrossIcon } from './MedicalUI';
+import { useAppNavigation } from '../context/NavigationContext';
+import { VitalPulseDot, ClinicalCrossIcon, AnimatedScaleButton } from './MedicalUI';
 
 const doctorAvatar = require('../../assets/doctor.jpg');
 
 export default function Header({ title, subtitle, engine = 'firebase-firestore' }) {
   const { theme, isDark } = useTheme();
+  const nav = useAppNavigation();
 
   const isFirestore = engine === 'firebase-firestore' || engine === 'Firebase Firestore (Cloud)';
+  const totalBadges = nav?.totalBadges || 0;
 
   return (
     <View style={[styles.wrapper, { backgroundColor: theme.colors.headerBg, borderBottomColor: theme.colors.cardBorder }]}>
@@ -28,11 +31,9 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
           </View>
 
           <View style={styles.titleCol}>
-            <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
-                {title || 'Dr. Shiva Singh'}
-              </Text>
-            </View>
+            <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
+              {title || 'Dr. Shiva Singh'}
+            </Text>
             <View style={styles.badgeRow}>
               <View style={[styles.engineBadge, {
                 backgroundColor: isFirestore
@@ -48,6 +49,18 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
                   {isFirestore ? '🔥 Firestore' : '📁 LowDB'}
                 </Text>
               </View>
+              <View style={[
+                styles.icuTag,
+                {
+                  backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                  borderColor: isDark ? '#10b981' : '#a7f3d0'
+                }
+              ]}>
+                <ClinicalCrossIcon size={10} color="#ffffff" bg={theme.colors.accent} />
+                <Text style={[styles.icuText, { color: isDark ? '#6ee7b7' : '#047857' }]}>
+                  ICU
+                </Text>
+              </View>
               {subtitle ? (
                 <Text style={[styles.subtitle, { color: theme.colors.textMuted }]} numberOfLines={1}>
                   {subtitle}
@@ -57,19 +70,33 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
           </View>
         </View>
 
-        {/* Live Clinical Duty Pill */}
-        <View style={[
-          styles.dutyPill,
-          {
-            backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
-            borderColor: isDark ? '#10b981' : '#a7f3d0'
-          }
-        ]}>
-          <ClinicalCrossIcon size={14} color="#ffffff" bg={theme.colors.accent} />
-          <Text style={[styles.dutyText, { color: isDark ? '#6ee7b7' : '#047857' }]}>
-            ICU
-          </Text>
-        </View>
+        {/* Right Corner Hamburger Menu Button */}
+        {nav?.openMenu ? (
+          <AnimatedScaleButton
+            onPress={nav.openMenu}
+            scaleTo={0.92}
+            style={[
+              styles.hamburgerBtn,
+              {
+                backgroundColor: theme.colors.surfaceHighlight,
+                borderColor: theme.colors.cardBorder
+              }
+            ]}
+          >
+            <View style={styles.hamburgerLines}>
+              <View style={[styles.hLine, { backgroundColor: theme.colors.text, width: 18 }]} />
+              <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 13 }]} />
+              <View style={[styles.hLine, { backgroundColor: theme.colors.text, width: 18 }]} />
+            </View>
+            {totalBadges > 0 && (
+              <View style={styles.menuBadge}>
+                <Text style={styles.menuBadgeText}>
+                  {totalBadges > 9 ? '9+' : totalBadges}
+                </Text>
+              </View>
+            )}
+          </AnimatedScaleButton>
+        ) : null}
       </View>
     </View>
   );
@@ -127,11 +154,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center'
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
   title: {
     fontSize: 18,
     fontWeight: '800',
@@ -141,36 +163,77 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 3,
-    gap: 6
+    gap: 5
   },
   engineBadge: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 6,
     borderWidth: 0.8
   },
   engineText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '700',
     letterSpacing: 0.2
+  },
+  icuTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 6,
+    borderWidth: 0.8
+  },
+  icuText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4
   },
   subtitle: {
     fontSize: 11,
     fontWeight: '500',
     flex: 1
   },
-  dutyPill: {
-    flexDirection: 'row',
+  hamburgerBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1
+    justifyContent: 'center',
+    position: 'relative',
+    shadowColor: '#0284c7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2
   },
-  dutyText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6
+  hamburgerLines: {
+    gap: 4.5,
+    alignItems: 'flex-end'
+  },
+  hLine: {
+    height: 2.3,
+    borderRadius: 2
+  },
+  menuBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    backgroundColor: '#ef4444',
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#ffffff'
+  },
+  menuBadgeText: {
+    color: '#ffffff',
+    fontSize: 9.5,
+    fontWeight: '900'
   }
 });
