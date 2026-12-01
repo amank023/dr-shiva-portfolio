@@ -8,7 +8,6 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
-  Image,
   RefreshControl,
   Animated,
   Easing
@@ -22,11 +21,8 @@ import Header from '../components/Header';
 import {
   FadeInSlideCard,
   ClinicalCrossIcon,
-  VitalPulseDot,
   AnimatedScaleButton
 } from '../components/MedicalUI';
-
-const doctorAvatar = require('../../assets/doctor.jpg');
 
 const SETTINGS_SECTIONS = [
   { key: 'password', label: 'Password', icon: '🔐' },
@@ -227,46 +223,8 @@ export default function SettingsScreen() {
           />
         }
       >
-        {/* Doctor Identity Profile Card */}
-        <FadeInSlideCard index={0}>
-          <View style={[
-            styles.card,
-            styles.doctorCard,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-              borderLeftWidth: 4,
-              borderLeftColor: theme.colors.primary
-            }
-          ]}>
-            <View style={{ position: 'relative' }}>
-              <Image source={doctorAvatar} style={styles.doctorPhoto} resizeMode="cover" />
-              <View style={{
-                position: 'absolute',
-                bottom: -3,
-                right: -3,
-                backgroundColor: theme.colors.surface,
-                borderRadius: 10,
-                padding: 2
-              }}>
-                <VitalPulseDot color={theme.colors.pulse} size={7} />
-              </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={[styles.doctorName, { color: theme.colors.text }]}>Dr. Shiva Singh</Text>
-                <ClinicalCrossIcon size={16} color="#ffffff" bg={theme.colors.accent} />
-              </View>
-              <Text style={[styles.doctorSpec, { color: theme.colors.primary }]}>Critical Care Specialist</Text>
-              <Text style={[styles.doctorCredentials, { color: theme.colors.textMuted }]}>
-                MBBS, B.Sc. CCM · Reg. No. 79855
-              </Text>
-            </View>
-          </View>
-        </FadeInSlideCard>
-
         {/* Settings Sections Navigation Strip */}
-        <FadeInSlideCard index={1}>
+        <FadeInSlideCard index={0}>
           <Text style={[styles.sectionHeaderLabel, { color: theme.colors.textSecondary }]}>
             SETTINGS SECTIONS
           </Text>
@@ -583,33 +541,6 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
     gap: 14
-  },
-  doctorCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 16
-  },
-  doctorPhoto: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: '#0284c7'
-  },
-  doctorName: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3
-  },
-  doctorSpec: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 2
-  },
-  doctorCredentials: {
-    fontSize: 11,
-    marginTop: 2
   },
   sectionHeaderLabel: {
     fontSize: 10.5,

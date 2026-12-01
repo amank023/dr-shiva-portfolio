@@ -322,8 +322,11 @@ export default function MainNavigator() {
                       <VitalPulseDot color="#34d399" size={6} />
                     </View>
                   </View>
-                  <Text style={styles.drawerDocName} numberOfLines={1}>Dr. Shiva</Text>
-                  <Text style={styles.drawerDocRole} numberOfLines={1}>Critical Care</Text>
+                  <Text style={styles.drawerDocName} numberOfLines={1}>Dr. Shiva Singh</Text>
+                  <Text style={styles.drawerDocRole} numberOfLines={2}>Critical Care Specialist</Text>
+                  <Text style={styles.drawerDocCred} numberOfLines={2}>
+                    MBBS, B.Sc. CCM{'\n'}Reg. No. 79855
+                  </Text>
                 </View>
               </View>
 
@@ -489,14 +492,24 @@ const styles = StyleSheet.create({
   },
   drawerDocName: {
     color: '#ffffff',
-    fontSize: 12.5,
-    fontWeight: '900'
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'center'
   },
   drawerDocRole: {
-    color: '#bae6fd',
+    color: '#7dd3fc',
     fontSize: 9.5,
-    fontWeight: '600',
-    marginTop: 1
+    fontWeight: '700',
+    marginTop: 2,
+    textAlign: 'center'
+  },
+  drawerDocCred: {
+    color: '#bae6fd',
+    fontSize: 8.5,
+    fontWeight: '500',
+    marginTop: 2,
+    textAlign: 'center',
+    lineHeight: 11.5
   },
   menuScroll: {
     flex: 1
