@@ -116,8 +116,9 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: 16,
-    paddingVertical: 11,
-    minHeight: 68,
+    paddingTop: 12,
+    paddingBottom: 14,
+    minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -126,7 +127,7 @@ const styles = StyleSheet.create({
   centerCol: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 56
+    paddingHorizontal: 62
   },
   brandRow: {
     flexDirection: 'row',
@@ -154,11 +155,11 @@ const styles = StyleSheet.create({
   },
   dotBadge: {
     position: 'absolute',
-    bottom: -3,
-    right: -3,
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
+    bottom: -2,
+    right: -2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -172,7 +173,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 5,
+    flexWrap: 'wrap',
+    marginTop: 10,
     gap: 6
   },
   engineBadge: {
@@ -203,7 +205,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 11,
     fontWeight: '500',
-    marginTop: 3,
+    marginTop: 5,
     textAlign: 'center'
   },
   hamburgerBtn: {
