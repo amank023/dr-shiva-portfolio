@@ -192,23 +192,6 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
               </View>
               <Text style={styles.quickBtnText}>Tele-OPD</Text>
             </AnimatedScaleButton>
-
-            <AnimatedScaleButton
-              style={[
-                styles.quickBtn,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderWidth: 1,
-                  borderColor: theme.colors.cardBorder
-                }
-              ]}
-              onPress={() => onNavigateTab('settings')}
-            >
-              <View style={[styles.quickIconCircle, { backgroundColor: theme.colors.surfaceHighlight }]}>
-                <Text style={styles.quickBtnIcon}>⚙️</Text>
-              </View>
-              <Text style={[styles.quickBtnText, { color: theme.colors.text }]}>Settings</Text>
-            </AnimatedScaleButton>
           </View>
         </FadeInSlideCard>
 
