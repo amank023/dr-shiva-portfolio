@@ -16,7 +16,8 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
   return (
     <View style={[styles.wrapper, { backgroundColor: theme.colors.headerBg, borderBottomColor: theme.colors.cardBorder }]}>
       <View style={styles.container}>
-        <View style={styles.leftRow}>
+        {/* Centered Profile Picture & Title Stack */}
+        <View style={styles.centerCol}>
           <View style={styles.avatarWrapper}>
             <View style={[styles.avatarRing, { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight }]}>
               <Image
@@ -30,43 +31,42 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
             </View>
           </View>
 
-          <View style={styles.titleCol}>
-            <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
-              {title || 'Dr. Shiva Singh'}
-            </Text>
-            <View style={styles.badgeRow}>
-              <View style={[styles.engineBadge, {
-                backgroundColor: isFirestore
-                  ? (isDark ? '#451a03' : '#fef3c7')
-                  : (isDark ? '#0c2b45' : '#e0f2fe'),
-                borderColor: isFirestore ? '#f59e0b' : '#38bdf8'
+          <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
+            {title || 'Dr Shiva Singh'}
+          </Text>
+
+          <View style={styles.badgeRow}>
+            <View style={[styles.engineBadge, {
+              backgroundColor: isFirestore
+                ? (isDark ? '#451a03' : '#fef3c7')
+                : (isDark ? '#0c2b45' : '#e0f2fe'),
+              borderColor: isFirestore ? '#f59e0b' : '#38bdf8'
+            }]}>
+              <Text style={[styles.engineText, {
+                color: isFirestore
+                  ? (isDark ? '#fbbf24' : '#b45309')
+                  : (isDark ? '#38bdf8' : '#0369a1')
               }]}>
-                <Text style={[styles.engineText, {
-                  color: isFirestore
-                    ? (isDark ? '#fbbf24' : '#b45309')
-                    : (isDark ? '#38bdf8' : '#0369a1')
-                }]}>
-                  {isFirestore ? '🔥 Firestore' : '📁 LowDB'}
-                </Text>
-              </View>
-              <View style={[
-                styles.icuTag,
-                {
-                  backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
-                  borderColor: isDark ? '#10b981' : '#a7f3d0'
-                }
-              ]}>
-                <ClinicalCrossIcon size={10} color="#ffffff" bg={theme.colors.accent} />
-                <Text style={[styles.icuText, { color: isDark ? '#6ee7b7' : '#047857' }]}>
-                  ICU
-                </Text>
-              </View>
-              {subtitle ? (
-                <Text style={[styles.subtitle, { color: theme.colors.textMuted }]} numberOfLines={1}>
-                  {subtitle}
-                </Text>
-              ) : null}
+                {isFirestore ? '🔥 Firestore' : '📁 LowDB'}
+              </Text>
             </View>
+            <View style={[
+              styles.icuTag,
+              {
+                backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                borderColor: isDark ? '#10b981' : '#a7f3d0'
+              }
+            ]}>
+              <ClinicalCrossIcon size={10} color="#ffffff" bg={theme.colors.accent} />
+              <Text style={[styles.icuText, { color: isDark ? '#6ee7b7' : '#047857' }]}>
+                ICU
+              </Text>
+            </View>
+            {subtitle ? (
+              <Text style={[styles.subtitle, { color: theme.colors.textMuted }]} numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -115,24 +115,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 12,
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10
+    justifyContent: 'center',
+    position: 'relative'
   },
-  leftRow: {
-    flexDirection: 'row',
+  centerCol: {
     alignItems: 'center',
-    flex: 1
+    justifyContent: 'center',
+    paddingHorizontal: 54
   },
   avatarWrapper: {
     position: 'relative',
-    marginRight: 12
+    marginBottom: 6
   },
   avatarRing: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
+    width: 52,
+    height: 52,
+    borderRadius: 17,
     borderWidth: 2,
     overflow: 'hidden'
   },
@@ -142,27 +141,26 @@ const styles = StyleSheet.create({
   },
   dotBadge: {
     position: 'absolute',
-    bottom: -4,
-    right: -4,
+    bottom: -3,
+    right: -3,
     width: 16,
     height: 16,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  titleCol: {
-    flex: 1,
-    justifyContent: 'center'
-  },
   title: {
     fontSize: 18,
     fontWeight: '800',
-    letterSpacing: -0.4
+    letterSpacing: -0.3,
+    textAlign: 'center'
   },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 3,
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    marginTop: 4,
     gap: 5
   },
   engineBadge: {
@@ -193,16 +191,18 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 11,
     fontWeight: '500',
-    flex: 1
+    flexShrink: 1
   },
   hamburgerBtn: {
+    position: 'absolute',
+    right: 16,
+    top: 12,
     width: 44,
     height: 44,
     borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
     shadowColor: '#0284c7',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,

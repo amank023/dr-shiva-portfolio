@@ -81,8 +81,8 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header
-        title="Clinical Command"
-        subtitle="Dr. Shiva Singh · Critical Care"
+        title="Dr Shiva Singh"
+        subtitle="Critical Care Specialist"
         engine={stats?.engine}
       />
 
