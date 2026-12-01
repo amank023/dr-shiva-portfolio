@@ -20,7 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { getStoredApiUrl, setStoredApiUrl } from '../services/storage';
-import { PRESET_ENDPOINTS } from '../config/apiConfig';
+import { PRESET_ENDPOINTS, getDefaultApiUrl } from '../config/apiConfig';
 import { checkHealth, autoDiscoverWorkingUrl } from '../services/api';
 import {
   AnimatedScaleButton,
@@ -42,7 +42,7 @@ export default function LoginScreen() {
 
   // Server settings modal
   const [modalVisible, setModalVisible] = useState(false);
-  const [apiUrl, setApiUrl] = useState('');
+  const [apiUrl, setApiUrl] = useState(() => getDefaultApiUrl());
   const [pingStatus, setPingStatus] = useState(null);
   const [pinging, setPinging] = useState(false);
 
