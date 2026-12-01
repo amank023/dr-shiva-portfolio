@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import {
   Easing,
   Modal,
   Pressable,
-  Image
+  Image,
+  BackHandler
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
@@ -20,8 +21,7 @@ import { getAdminStats } from '../services/api';
 import {
   AnimatedScaleButton,
   VitalPulseDot,
-  ClinicalCrossIcon,
-  EcgMonitorBar
+  ClinicalCrossIcon
 } from '../components/MedicalUI';
 
 import OverviewScreen from './OverviewScreen';
@@ -34,49 +34,38 @@ import SettingsScreen from './SettingsScreen';
 
 const doctorAvatar = require('../../assets/doctor.jpg');
 
+// Overview is intentionally excluded — it is always the home/last page
 const MENU_ITEMS = [
-  {
-    key: 'overview',
-    label: 'Overview',
-    subtitle: 'Practice Command & Telemetry',
-    icon: '🩺'
-  },
   {
     key: 'appointments',
     label: 'Visits',
-    subtitle: 'Appointments & OPD Schedule',
     icon: '📅',
     badgeKey: 'pendingAppointments'
   },
   {
     key: 'messages',
     label: 'Inbox',
-    subtitle: 'Patient Contact Inquiries',
     icon: '✉️',
     badgeKey: 'unreadMessages'
   },
   {
     key: 'reviews',
     label: 'Reviews',
-    subtitle: 'Verified Patient Testimonials',
     icon: '⭐'
   },
   {
     key: 'chatlogs',
     label: 'Bot Logs',
-    subtitle: '24/7 AI Assistant Transcripts',
     icon: '🤖'
   },
   {
     key: 'content',
     label: 'CMS',
-    subtitle: 'Website Profile & OPD Info',
     icon: '📝'
   },
   {
     key: 'settings',
     label: 'Settings',
-    subtitle: 'Theme, Security & Diagnostics',
     icon: '⚙️'
   }
 ];
@@ -84,7 +73,11 @@ const MENU_ITEMS = [
 export default function MainNavigator() {
   const { theme } = useTheme();
   const { logout } = useAuth();
-  const [activeTab, setActiveTab] = useState('overview');
+
+  // History stack always anchored with 'overview' as the root / last page
+  const [historyStack, setHistoryStack] = useState(['overview']);
+  const activeTab = historyStack[historyStack.length - 1] || 'overview';
+
   const [counts, setCounts] = useState({
     pendingAppointments: 0,
     unreadMessages: 0
@@ -93,9 +86,9 @@ export default function MainNavigator() {
   // Flag to automatically trigger appointment modal if user tapped quick action
   const [openNewAppointmentModal, setOpenNewAppointmentModal] = useState(false);
 
-  // Hamburger Drawer State
+  // 1/3 Screen Width Hamburger Drawer State
   const [menuVisible, setMenuVisible] = useState(false);
-  const drawerSlide = useRef(new Animated.Value(320)).current;
+  const drawerSlide = useRef(new Animated.Value(200)).current;
   const backdropFade = useRef(new Animated.Value(0)).current;
 
   // Smooth screen transition animation on tab switch
@@ -121,35 +114,35 @@ export default function MainNavigator() {
     ]).start();
   }, [activeTab, screenFade, screenSlide]);
 
-  const openMenu = () => {
+  const openMenu = useCallback(() => {
     setMenuVisible(true);
-    drawerSlide.setValue(320);
+    drawerSlide.setValue(200);
     backdropFade.setValue(0);
     Animated.parallel([
       Animated.timing(backdropFade, {
         toValue: 1,
-        duration: 220,
+        duration: 200,
         useNativeDriver: true
       }),
       Animated.spring(drawerSlide, {
         toValue: 0,
-        speed: 18,
-        bounciness: 5,
+        speed: 20,
+        bounciness: 4,
         useNativeDriver: true
       })
     ]).start();
-  };
+  }, [drawerSlide, backdropFade]);
 
-  const closeMenu = (callback) => {
+  const closeMenu = useCallback((callback) => {
     Animated.parallel([
       Animated.timing(backdropFade, {
         toValue: 0,
-        duration: 180,
+        duration: 160,
         useNativeDriver: true
       }),
       Animated.timing(drawerSlide, {
-        toValue: 320,
-        duration: 180,
+        toValue: 200,
+        duration: 160,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true
       })
@@ -157,7 +150,38 @@ export default function MainNavigator() {
       setMenuVisible(false);
       if (typeof callback === 'function') callback();
     });
-  };
+  }, [drawerSlide, backdropFade]);
+
+  // Handle Android Hardware Back Button -> previous page, always ending at Overview
+  useEffect(() => {
+    const onBackPress = () => {
+      if (menuVisible) {
+        closeMenu();
+        return true;
+      }
+
+      if (historyStack.length > 1) {
+        setOpenNewAppointmentModal(false);
+        setHistoryStack(prev => {
+          const next = prev.slice(0, -1);
+          return next.length > 0 ? next : ['overview'];
+        });
+        return true;
+      }
+
+      if (activeTab !== 'overview') {
+        setOpenNewAppointmentModal(false);
+        setHistoryStack(['overview']);
+        return true;
+      }
+
+      // On Overview (root/last page), allow system default back behavior
+      return false;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [menuVisible, historyStack, activeTab, closeMenu]);
 
   const fetchBadges = async () => {
     try {
@@ -177,18 +201,30 @@ export default function MainNavigator() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleNavigateTab = (tabKey) => {
+  const handleNavigateTab = useCallback((tabKey) => {
     if (tabKey !== 'appointments') setOpenNewAppointmentModal(false);
-    setActiveTab(tabKey);
-  };
+
+    if (tabKey === 'overview') {
+      setHistoryStack(['overview']);
+      return;
+    }
+
+    setHistoryStack(prev => {
+      const current = prev[prev.length - 1];
+      if (current === tabKey) return prev;
+      // Ensure 'overview' always stays anchored as the bottom/last page
+      const base = prev[0] === 'overview' ? prev : ['overview', ...prev];
+      return [...base, tabKey];
+    });
+  }, []);
 
   const handleSelectMenuItem = (tabKey) => {
     closeMenu(() => handleNavigateTab(tabKey));
   };
 
   const handleQuickNewAppointment = () => {
-    setActiveTab('appointments');
     setOpenNewAppointmentModal(true);
+    handleNavigateTab('appointments');
   };
 
   const totalBadges = (counts.pendingAppointments || 0) + (counts.unreadMessages || 0);
@@ -241,7 +277,7 @@ export default function MainNavigator() {
           {activeTab === 'settings' && <SettingsScreen />}
         </Animated.View>
 
-        {/* Right-Corner Clinical Hamburger Navigation Drawer */}
+        {/* Compact 1/3 Screen Right-Side Hamburger Drawer */}
         <Modal
           visible={menuVisible}
           transparent
@@ -263,24 +299,12 @@ export default function MainNavigator() {
                 }
               ]}
             >
-              {/* Drawer Clinical Identity Header */}
+              {/* Compact Clinical Top Strip */}
               <View style={[styles.drawerHero, { backgroundColor: theme.colors.heroBg, borderBottomColor: theme.colors.heroBorder }]}>
-                <View style={styles.drawerHeroTop}>
-                  <View style={styles.drawerAvatarWrap}>
-                    <Image source={doctorAvatar} style={styles.drawerAvatar} resizeMode="cover" />
-                    <View style={[styles.drawerDotWrap, { backgroundColor: theme.colors.heroBg }]}>
-                      <VitalPulseDot color="#34d399" size={7} />
-                    </View>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.drawerDocName} numberOfLines={1}>Dr. Shiva Singh</Text>
-                      <ClinicalCrossIcon size={15} color="#ffffff" bg="#0ea5e9" />
-                    </View>
-                    <Text style={styles.drawerDocRole} numberOfLines={1}>
-                      Critical Care Specialist
-                    </Text>
-                    <Text style={styles.drawerDocReg}>MBBS, B.Sc. CCM · Reg #79855</Text>
+                <View style={styles.drawerTopBar}>
+                  <View style={styles.drawerCrossRow}>
+                    <ClinicalCrossIcon size={14} color="#ffffff" bg="#0ea5e9" />
+                    <Text style={styles.drawerMenuTitle}>MENU</Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => closeMenu()}
@@ -291,26 +315,24 @@ export default function MainNavigator() {
                   </TouchableOpacity>
                 </View>
 
-                <View style={styles.drawerEcgStrip}>
-                  <EcgMonitorBar
-                    label="CLINICAL MENU"
-                    accentColor="#34d399"
-                    trackColor="rgba(255,255,255,0.14)"
-                    textColor="#bae6fd"
-                  />
+                <View style={styles.drawerAvatarBlock}>
+                  <View style={styles.drawerAvatarWrap}>
+                    <Image source={doctorAvatar} style={styles.drawerAvatar} resizeMode="cover" />
+                    <View style={[styles.drawerDotWrap, { backgroundColor: theme.colors.heroBg }]}>
+                      <VitalPulseDot color="#34d399" size={6} />
+                    </View>
+                  </View>
+                  <Text style={styles.drawerDocName} numberOfLines={1}>Dr. Shiva</Text>
+                  <Text style={styles.drawerDocRole} numberOfLines={1}>Critical Care</Text>
                 </View>
               </View>
 
-              {/* Scrollable Menu Items */}
+              {/* Menu Items */}
               <ScrollView
                 style={styles.menuScroll}
                 contentContainerStyle={styles.menuScrollContent}
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={[styles.menuSectionTitle, { color: theme.colors.textMuted }]}>
-                  ADMIN CONTROL MODULES
-                </Text>
-
                 {MENU_ITEMS.map(item => {
                   const isActive = activeTab === item.key;
                   const badgeCount = item.badgeKey ? counts[item.badgeKey] : 0;
@@ -318,14 +340,14 @@ export default function MainNavigator() {
                   return (
                     <AnimatedScaleButton
                       key={item.key}
-                      scaleTo={0.97}
+                      scaleTo={0.95}
                       onPress={() => handleSelectMenuItem(item.key)}
                       style={[
                         styles.menuItem,
                         {
                           backgroundColor: isActive ? theme.colors.primaryLight : theme.colors.surfaceHighlight,
                           borderColor: isActive ? theme.colors.primary : theme.colors.cardBorder,
-                          borderLeftWidth: isActive ? 4 : 1
+                          borderLeftWidth: isActive ? 3.5 : 1
                         }
                       ]}
                     >
@@ -338,49 +360,37 @@ export default function MainNavigator() {
                         ]}
                       >
                         <Text style={styles.menuIcon}>{item.icon}</Text>
+                        {badgeCount > 0 && (
+                          <View style={styles.drawerBadgePill}>
+                            <Text style={styles.drawerBadgeText}>
+                              {badgeCount > 9 ? '9+' : badgeCount}
+                            </Text>
+                          </View>
+                        )}
                       </View>
 
-                      <View style={styles.menuTextCol}>
-                        <Text
-                          style={[
-                            styles.menuLabel,
-                            { color: isActive ? theme.colors.primary : theme.colors.text }
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                        <Text
-                          style={[styles.menuSub, { color: theme.colors.textMuted }]}
-                          numberOfLines={1}
-                        >
-                          {item.subtitle}
-                        </Text>
-                      </View>
-
-                      {badgeCount > 0 ? (
-                        <View style={styles.drawerBadgePill}>
-                          <Text style={styles.drawerBadgeText}>
-                            {badgeCount > 99 ? '99+' : badgeCount}
-                          </Text>
-                        </View>
-                      ) : isActive ? (
-                        <VitalPulseDot color={theme.colors.primary} size={7} />
-                      ) : (
-                        <Text style={{ color: theme.colors.textMuted, fontSize: 16, fontWeight: '700' }}>›</Text>
-                      )}
+                      <Text
+                        style={[
+                          styles.menuLabel,
+                          { color: isActive ? theme.colors.primary : theme.colors.text }
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {item.label}
+                      </Text>
                     </AnimatedScaleButton>
                   );
                 })}
               </ScrollView>
 
-              {/* Drawer Bottom Actions */}
+              {/* Drawer Bottom Sign Out */}
               <View style={[styles.drawerFooter, { borderTopColor: theme.colors.cardBorder }]}>
                 <AnimatedScaleButton
                   onPress={() => closeMenu(() => logout())}
                   style={[styles.drawerLogoutBtn, { borderColor: theme.colors.danger, backgroundColor: theme.colors.dangerLight }]}
                 >
-                  <Text style={[styles.drawerLogoutText, { color: theme.colors.danger }]}>
-                    🚪 Sign Out of Admin Portal
+                  <Text style={[styles.drawerLogoutText, { color: theme.colors.danger }]} numberOfLines={1}>
+                    🚪 Sign Out
                   </Text>
                 </AnimatedScaleButton>
               </View>
@@ -406,155 +416,154 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 10, 22, 0.58)'
+    backgroundColor: 'rgba(5, 10, 22, 0.45)'
   },
   drawerContainer: {
-    width: '84%',
-    maxWidth: 340,
+    width: '34%',
+    minWidth: 126,
+    maxWidth: 152,
     height: '100%',
     borderLeftWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: -6, height: 0 },
     shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 18
+    shadowRadius: 14,
+    elevation: 16
   },
   drawerHero: {
-    paddingTop: 42,
-    paddingBottom: 16,
-    paddingHorizontal: 18,
+    paddingTop: 38,
+    paddingBottom: 14,
+    paddingHorizontal: 10,
     borderBottomWidth: 1
   },
-  drawerHeroTop: {
+  drawerTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 14
+    justifyContent: 'space-between',
+    marginBottom: 12
+  },
+  drawerCrossRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4
+  },
+  drawerMenuTitle: {
+    color: '#7dd3fc',
+    fontSize: 9.5,
+    fontWeight: '900',
+    letterSpacing: 0.8
+  },
+  closeBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  closeBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800'
+  },
+  drawerAvatarBlock: {
+    alignItems: 'center'
   },
   drawerAvatarWrap: {
-    position: 'relative'
+    position: 'relative',
+    marginBottom: 6
   },
   drawerAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    borderWidth: 2,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1.5,
     borderColor: '#38bdf8'
   },
   drawerDotWrap: {
     position: 'absolute',
     bottom: -3,
     right: -3,
-    borderRadius: 9,
+    borderRadius: 8,
     padding: 2
   },
   drawerDocName: {
     color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: -0.3
+    fontSize: 12.5,
+    fontWeight: '900'
   },
   drawerDocRole: {
-    color: '#7dd3fc',
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginTop: 1
-  },
-  drawerDocReg: {
     color: '#bae6fd',
-    fontSize: 10,
-    fontWeight: '500',
+    fontSize: 9.5,
+    fontWeight: '600',
     marginTop: 1
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  closeBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800'
-  },
-  drawerEcgStrip: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.2)'
   },
   menuScroll: {
     flex: 1
   },
   menuScrollContent: {
-    padding: 16,
-    gap: 10,
-    paddingBottom: 24
-  },
-  menuSectionTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 2
+    padding: 10,
+    gap: 8,
+    paddingBottom: 16
   },
   menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 12
-  },
-  menuIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  menuIcon: {
-    fontSize: 18
-  },
-  menuTextCol: {
-    flex: 1
-  },
-  menuLabel: {
-    fontSize: 14.5,
-    fontWeight: '800'
-  },
-  menuSub: {
-    fontSize: 11,
-    marginTop: 1
-  },
-  drawerBadgePill: {
-    backgroundColor: '#ef4444',
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 5
+  },
+  menuIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative'
+  },
+  menuIcon: {
+    fontSize: 17
+  },
+  menuLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    textAlign: 'center'
+  },
+  drawerBadgePill: {
+    position: 'absolute',
+    top: -4,
+    right: -6,
+    backgroundColor: '#ef4444',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#ffffff'
   },
   drawerBadgeText: {
     color: '#ffffff',
-    fontSize: 11,
+    fontSize: 8.5,
     fontWeight: '900'
   },
   drawerFooter: {
-    padding: 16,
+    padding: 10,
     borderTopWidth: 1
   },
   drawerLogoutBtn: {
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
   },
   drawerLogoutText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '800'
   }
 });
