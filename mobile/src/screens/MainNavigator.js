@@ -37,8 +37,19 @@ import SettingsScreen from './SettingsScreen';
 const doctorAvatar = require('../../assets/doctor.jpg');
 const HALF_SCREEN_OFFSET = Math.ceil(Dimensions.get('window').width * 0.55);
 
-// Overview is intentionally excluded — it is always the home/last page
+// Exact menu order: 1. CMS, 2. Bot Logs, 3. Visits, 4. Inbox, 5. Reviews, 6. Settings (+ 7. Logout at bottom)
+// Overview is accessible by tapping the compact doctor profile header and always remains the root/last page
 const MENU_ITEMS = [
+  {
+    key: 'content',
+    label: 'CMS',
+    icon: '📝'
+  },
+  {
+    key: 'chatlogs',
+    label: 'Bot Logs',
+    icon: '🤖'
+  },
   {
     key: 'appointments',
     label: 'Visits',
@@ -55,16 +66,6 @@ const MENU_ITEMS = [
     key: 'reviews',
     label: 'Reviews',
     icon: '⭐'
-  },
-  {
-    key: 'chatlogs',
-    label: 'Bot Logs',
-    icon: '🤖'
-  },
-  {
-    key: 'content',
-    label: 'CMS',
-    icon: '📝'
   },
   {
     key: 'settings',
@@ -89,6 +90,7 @@ export default function MainNavigator() {
 
   // Flag to automatically trigger appointment modal if user tapped quick action
   const [openNewAppointmentModal, setOpenNewAppointmentModal] = useState(false);
+  const [menuResetSeq, setMenuResetSeq] = useState(0);
 
   // 1/2 Screen Width Hamburger Drawer State
   const [menuVisible, setMenuVisible] = useState(false);
@@ -253,6 +255,7 @@ export default function MainNavigator() {
   }, []);
 
   const handleSelectMenuItem = (tabKey) => {
+    setMenuResetSeq(seq => seq + 1);
     handleNavigateTab(tabKey);
     closeMenu();
   };
@@ -309,8 +312,8 @@ export default function MainNavigator() {
           {activeTab === 'messages' && <MessagesScreen />}
           {activeTab === 'reviews' && <ReviewsScreen />}
           {activeTab === 'chatlogs' && <ChatLogsScreen />}
-          {activeTab === 'content' && <ContentScreen />}
-          {activeTab === 'settings' && <SettingsScreen />}
+          {activeTab === 'content' && <ContentScreen resetKey={menuResetSeq} />}
+          {activeTab === 'settings' && <SettingsScreen resetKey={menuResetSeq} />}
         </Animated.View>
 
         {/* Half-Screen (1/2) Right-Side Hamburger Drawer */}
@@ -351,7 +354,11 @@ export default function MainNavigator() {
                   </TouchableOpacity>
                 </View>
 
-                <View style={styles.drawerAvatarBlock}>
+                <AnimatedScaleButton
+                  scaleTo={0.97}
+                  onPress={() => handleSelectMenuItem('overview')}
+                  style={styles.drawerAvatarBlock}
+                >
                   <View style={styles.drawerAvatarWrap}>
                     <Image source={doctorAvatar} style={styles.drawerAvatar} resizeMode="cover" />
                     <View style={[styles.drawerDotWrap, { backgroundColor: theme.colors.heroBg }]}>
@@ -363,7 +370,7 @@ export default function MainNavigator() {
                   <Text style={styles.drawerDocCred} numberOfLines={2}>
                     MBBS, B.Sc. CCM · Reg. No. 79855
                   </Text>
-                </View>
+                </AnimatedScaleButton>
               </View>
 
               {/* Menu Items */}
@@ -384,14 +391,14 @@ export default function MainNavigator() {
                 />
               </ScrollView>
 
-              {/* Drawer Bottom Sign Out */}
+              {/* Drawer Bottom Logout */}
               <View style={[styles.drawerFooter, { borderTopColor: theme.colors.cardBorder }]}>
                 <AnimatedScaleButton
                   onPress={() => closeMenu(() => logout())}
                   style={[styles.drawerLogoutBtn, { borderColor: theme.colors.danger, backgroundColor: theme.colors.dangerLight }]}
                 >
                   <Text style={[styles.drawerLogoutText, { color: theme.colors.danger }]} numberOfLines={1}>
-                    🚪 Sign Out
+                    🚪 Logout
                   </Text>
                 </AnimatedScaleButton>
               </View>

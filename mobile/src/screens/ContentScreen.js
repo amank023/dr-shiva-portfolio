@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  TouchableOpacity,
   Animated,
   Easing
 } from 'react-native';
@@ -26,13 +27,9 @@ import {
 
 const doctorAvatar = require('../../assets/doctor.jpg');
 
-const CMS_SECTIONS = [
-  { key: 'profile', label: 'Doctor Profile', icon: '👨‍⚕️' },
-  { key: 'clinic', label: 'Clinic & OPD Details', icon: '🏥' },
-  { key: 'biographies', label: 'Doctor Biographies', icon: '📝' }
-];
+const SKILL_CATEGORIES = ['Procedures', 'Emergency', 'Diagnostics', 'Administration'];
 
-export default function ContentScreen() {
+export default function ContentScreen({ resetKey = 0 }) {
   const { theme } = useTheme();
   const nav = useAppNavigation();
   const [content, setContent] = useState(null);
@@ -40,7 +37,7 @@ export default function ContentScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // null = main CMS menu (no form shown); 'profile' | 'clinic' | 'biographies' = dedicated section view
+  // null = main CMS menu (no form shown); 'profile' | 'experience' | 'skills' | 'education' | 'achievements'
   const [activeSection, setActiveSection] = useState(null);
   const activeSectionRef = useRef(null);
 
@@ -53,6 +50,10 @@ export default function ContentScreen() {
     activeSectionRef.current = null;
     setActiveSection(null);
   }, []);
+
+  useEffect(() => {
+    goBackToMenu();
+  }, [resetKey, goBackToMenu]);
 
   useEffect(() => {
     if (!nav?.registerSubBackHandler) return;
@@ -88,7 +89,7 @@ export default function ContentScreen() {
     ]).start();
   }, [activeSection, sectionFade, sectionSlide]);
 
-  // Form State
+  // Full 5-Component CMS Form State (mirrors web ContentTab.jsx)
   const [profile, setProfile] = useState({
     photo: '/doctor.jpg',
     name: '',
@@ -103,31 +104,45 @@ export default function ContentScreen() {
     hours: '',
     googleMeetLink: '',
     heroBio: '',
-    aboutBio: ''
+    aboutBio: '',
+    stats: []
   });
+  const [experience, setExperience] = useState([]);
+  const [skills, setSkills] = useState([]);
+  const [education, setEducation] = useState([]);
+  const [achievements, setAchievements] = useState([]);
+
+  const applyServerContent = useCallback((data) => {
+    setContent(data);
+    if (data?.profile) {
+      setProfile({
+        photo: data.profile.photo || '/doctor.jpg',
+        name: data.profile.name || '',
+        specialty: data.profile.specialty || '',
+        tagline: data.profile.tagline || '',
+        degrees: data.profile.degrees || '',
+        regNo: data.profile.regNo || '',
+        phone: data.profile.phone || '',
+        email: data.profile.email || '',
+        location: data.profile.location || '',
+        address: data.profile.address || '',
+        hours: data.profile.hours || '',
+        googleMeetLink: data.profile.googleMeetLink || '',
+        heroBio: data.profile.heroBio || '',
+        aboutBio: data.profile.aboutBio || '',
+        stats: Array.isArray(data.profile.stats) ? data.profile.stats : []
+      });
+    }
+    setExperience(Array.isArray(data?.experience) ? data.experience : []);
+    setSkills(Array.isArray(data?.skills) ? data.skills : []);
+    setEducation(Array.isArray(data?.education) ? data.education : []);
+    setAchievements(Array.isArray(data?.achievements) ? data.achievements : []);
+  }, []);
 
   const fetchSiteContent = async () => {
     try {
       const data = await getContent();
-      setContent(data);
-      if (data && data.profile) {
-        setProfile({
-          photo: data.profile.photo || '/doctor.jpg',
-          name: data.profile.name || '',
-          specialty: data.profile.specialty || '',
-          tagline: data.profile.tagline || '',
-          degrees: data.profile.degrees || '',
-          regNo: data.profile.regNo || '',
-          phone: data.profile.phone || '',
-          email: data.profile.email || '',
-          location: data.profile.location || '',
-          address: data.profile.address || '',
-          hours: data.profile.hours || '',
-          googleMeetLink: data.profile.googleMeetLink || '',
-          heroBio: data.profile.heroBio || '',
-          aboutBio: data.profile.aboutBio || ''
-        });
-      }
+      applyServerContent(data);
     } catch (err) {
       console.warn('Failed to load content:', err.message);
       Alert.alert('Load Error', err.message || 'Could not load site content.');
@@ -154,11 +169,19 @@ export default function ContentScreen() {
         profile: {
           ...(content?.profile || {}),
           ...profile
-        }
+        },
+        experience,
+        skills,
+        education,
+        achievements
       };
-      await updateContent(payload);
-      Alert.alert('Content Saved', 'Website profile and clinical details updated successfully.');
-      fetchSiteContent();
+      const res = await updateContent(payload);
+      if (res?.content) {
+        applyServerContent(res.content);
+      } else {
+        fetchSiteContent();
+      }
+      Alert.alert('Content Saved', 'Website content updated and published live.');
     } catch (err) {
       Alert.alert('Save Error', err.message || 'Could not update website content.');
     } finally {
@@ -169,7 +192,7 @@ export default function ContentScreen() {
   const handleReset = () => {
     Alert.alert(
       'Reset Content',
-      'Are you sure you want to reset all website content to original clinic defaults?',
+      'Reset all website content back to initial clinic defaults? Unsaved edits will be lost.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -178,9 +201,13 @@ export default function ContentScreen() {
           onPress: async () => {
             setSaving(true);
             try {
-              await resetContent();
+              const res = await resetContent();
+              if (res?.content) {
+                applyServerContent(res.content);
+              } else {
+                fetchSiteContent();
+              }
               Alert.alert('Reset Complete', 'Default website content restored.');
-              fetchSiteContent();
             } catch (err) {
               Alert.alert('Error', err.message || 'Could not reset content.');
             } finally {
@@ -192,12 +219,107 @@ export default function ContentScreen() {
     );
   };
 
-  const getHeaderSubtitle = () => {
-    if (activeSection === 'profile') return 'Doctor Profile & Credentials';
-    if (activeSection === 'clinic') return 'Clinic & OPD Details';
-    if (activeSection === 'biographies') return 'Doctor Biographies';
-    return 'Profile, OPD Details & Bios';
+  // Generic indexed list helpers for stats, experience, skills, education, achievements
+  const updateListField = (setter, idx, key, value) => {
+    setter(prev => prev.map((item, i) => (i === idx ? { ...item, [key]: value } : item)));
   };
+
+  const removeListItem = (setter, idx) => {
+    setter(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const updateStatField = (idx, key, value) => {
+    setProfile(p => ({
+      ...p,
+      stats: (p.stats || []).map((st, i) => (i === idx ? { ...st, [key]: value } : st))
+    }));
+  };
+
+  const addExperience = () => {
+    setExperience(prev => [
+      {
+        id: Date.now(),
+        date: 'March 2026 — Present',
+        role: 'Consultant — Critical Care',
+        org: 'Hospital Name',
+        loc: 'Lucknow',
+        badge: 'ICU Unit',
+        points: ['Clinical management of critical care patients']
+      },
+      ...prev
+    ]);
+  };
+
+  const addSkill = () => {
+    setSkills(prev => [
+      ...prev,
+      {
+        id: Date.now(),
+        icon: '🩺',
+        cat: 'Procedures',
+        title: 'New Clinical Skill',
+        desc: 'Description of clinical procedure or diagnosis.',
+        prof: 90
+      }
+    ]);
+  };
+
+  const addEducation = () => {
+    setEducation(prev => [
+      {
+        id: Date.now(),
+        year: new Date().getFullYear().toString(),
+        icon: '🎓',
+        deg: 'Degree / Specialization Title',
+        sf: 'Short Form',
+        inst: 'Institution Name',
+        uni: 'University / Board',
+        badges: ['Key Specialty']
+      },
+      ...prev
+    ]);
+  };
+
+  const addAchievement = () => {
+    setAchievements(prev => [
+      ...prev,
+      {
+        id: Date.now(),
+        icon: '🏅',
+        cat: 'Quality',
+        year: new Date().getFullYear().toString(),
+        title: 'Achievement Title',
+        desc: 'Description of the milestone or recognition.',
+        impact: 'Clinical Impact'
+      }
+    ]);
+  };
+
+  const cmsMenuItems = [
+    { key: 'profile', label: 'Doctor Profile & Stats', icon: '👨‍⚕️' },
+    { key: 'experience', label: `Experience (${experience.length})`, icon: '💼' },
+    { key: 'skills', label: `Skills (${skills.length})`, icon: '🩺' },
+    { key: 'education', label: `Education (${education.length})`, icon: '🎓' },
+    { key: 'achievements', label: `Achievements (${achievements.length})`, icon: '🏅' }
+  ];
+
+  const getHeaderSubtitle = () => {
+    if (activeSection === 'profile') return 'Doctor Profile, Clinic & Stats';
+    if (activeSection === 'experience') return 'Career Roles & Experience';
+    if (activeSection === 'skills') return 'Clinical Skills & Competencies';
+    if (activeSection === 'education') return 'Qualifications & Degrees';
+    if (activeSection === 'achievements') return 'Awards & Recognition';
+    return 'Profile, Experience, Skills, Education & Awards';
+  };
+
+  const inputStyle = [
+    styles.input,
+    {
+      backgroundColor: theme.colors.surfaceHighlight,
+      color: theme.colors.text,
+      borderColor: theme.colors.border
+    }
+  ];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -225,59 +347,59 @@ export default function ContentScreen() {
             />
           }
         >
-          {/* Animated View Transition */}
           <Animated.View
             style={{
               opacity: sectionFade,
               transform: [{ translateY: sectionSlide }]
             }}
           >
-            {/* MAIN CMS MENU (Only 3 compact items; no forms auto-rendered) */}
+            {/* MAIN CMS MENU (All 5 Web CMS components; no forms auto-rendered on load) */}
             {activeSection === null && (
               <FadeInSlideCard index={0}>
                 <Text style={[styles.sectionSelectorLabel, { color: theme.colors.textSecondary }]}>
-                  CMS MENU
+                  CMS COMPONENTS
                 </Text>
                 <CompactMenuList
-                  items={CMS_SECTIONS}
+                  items={cmsMenuItems}
                   onSelect={openSection}
                   theme={theme}
                 />
               </FadeInSlideCard>
             )}
 
-            {/* Section 1: Doctor Profile */}
+            {/* 1. DOCTOR PROFILE, CLINIC & STATS */}
             {activeSection === 'profile' && (
-              <View>
+              <View style={{ gap: 14 }}>
                 <SubViewBackBar
                   onBack={goBackToMenu}
-                  breadcrumb="CMS / Doctor Profile"
+                  breadcrumb="CMS / Doctor Profile & Stats"
                   theme={theme}
                 />
+
+                {/* Identity & Photo Card */}
                 <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                   <View style={styles.sectionHeader}>
                     <View style={[styles.cardIconPill, { backgroundColor: theme.colors.primaryLight }]}>
                       <Text style={{ fontSize: 18 }}>👨‍⚕️</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Doctor Profile</Text>
+                      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Identity & Credentials</Text>
                       <Text style={[styles.sectionSubtitle, { color: theme.colors.textMuted }]}>
-                        Personal identity & medical credentials
+                        Profile picture, name, specialty & bio
                       </Text>
                     </View>
                   </View>
 
-                  {/* Profile Photo Preview & Edit */}
                   <View style={styles.photoContainer}>
                     <Image
-                      source={profile.photo && profile.photo.startsWith('http') ? { uri: profile.photo } : doctorAvatar}
+                      source={profile.photo && (profile.photo.startsWith('http') || profile.photo.startsWith('data:image')) ? { uri: profile.photo } : doctorAvatar}
                       style={styles.doctorPhotoThumb}
                       resizeMode="cover"
                     />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 0 }]}>PROFILE PHOTO URL</Text>
                       <TextInput
-                        style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                        style={inputStyle}
                         value={profile.photo || '/doctor.jpg'}
                         onChangeText={t => setProfile(p => ({ ...p, photo: t }))}
                         placeholder="/doctor.jpg or https://..."
@@ -288,28 +410,10 @@ export default function ContentScreen() {
 
                   <Text style={[styles.label, { color: theme.colors.textSecondary }]}>FULL NAME</Text>
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                    style={inputStyle}
                     value={profile.name}
                     onChangeText={t => setProfile(p => ({ ...p, name: t }))}
                     placeholder="e.g. Dr. Shiva Singh"
-                    placeholderTextColor={theme.colors.textMuted}
-                  />
-
-                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>SPECIALTY</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                    value={profile.specialty}
-                    onChangeText={t => setProfile(p => ({ ...p, specialty: t }))}
-                    placeholder="e.g. Critical Care Specialist"
-                    placeholderTextColor={theme.colors.textMuted}
-                  />
-
-                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>TAGLINE / SUBTITLE</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                    value={profile.tagline}
-                    onChangeText={t => setProfile(p => ({ ...p, tagline: t }))}
-                    placeholder="e.g. Critical Care & Internal Medicine · Lucknow"
                     placeholderTextColor={theme.colors.textMuted}
                   />
 
@@ -317,7 +421,7 @@ export default function ContentScreen() {
                     <View style={styles.col}>
                       <Text style={[styles.label, { color: theme.colors.textSecondary }]}>REGISTRATION NO.</Text>
                       <TextInput
-                        style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                        style={inputStyle}
                         value={profile.regNo}
                         onChangeText={t => setProfile(p => ({ ...p, regNo: t }))}
                         placeholder="e.g. 79855"
@@ -327,7 +431,7 @@ export default function ContentScreen() {
                     <View style={styles.col}>
                       <Text style={[styles.label, { color: theme.colors.textSecondary }]}>DEGREES SUMMARY</Text>
                       <TextInput
-                        style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                        style={inputStyle}
                         value={profile.degrees}
                         onChangeText={t => setProfile(p => ({ ...p, degrees: t }))}
                         placeholder="e.g. MBBS, B.Sc. CCM"
@@ -335,36 +439,67 @@ export default function ContentScreen() {
                       />
                     </View>
                   </View>
-                </View>
-              </View>
-            )}
 
-            {/* Section 2: Clinic & OPD Details */}
-            {activeSection === 'clinic' && (
-              <View>
-                <SubViewBackBar
-                  onBack={goBackToMenu}
-                  breadcrumb="CMS / Clinic & OPD Details"
-                  theme={theme}
-                />
+                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>PRIMARY SPECIALTY</Text>
+                  <TextInput
+                    style={inputStyle}
+                    value={profile.specialty}
+                    onChangeText={t => setProfile(p => ({ ...p, specialty: t }))}
+                    placeholder="e.g. Critical Care Specialist"
+                    placeholderTextColor={theme.colors.textMuted}
+                  />
+
+                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>HEADER TAGLINE</Text>
+                  <TextInput
+                    style={inputStyle}
+                    value={profile.tagline}
+                    onChangeText={t => setProfile(p => ({ ...p, tagline: t }))}
+                    placeholder="e.g. Critical Care & Internal Medicine · Lucknow"
+                    placeholderTextColor={theme.colors.textMuted}
+                  />
+
+                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>HERO INTRODUCTION BIO</Text>
+                  <TextInput
+                    style={[...inputStyle, styles.textArea]}
+                    value={profile.heroBio}
+                    onChangeText={t => setProfile(p => ({ ...p, heroBio: t }))}
+                    multiline
+                    numberOfLines={3}
+                    placeholder="Brief tagline for the top of the webpage..."
+                    placeholderTextColor={theme.colors.textMuted}
+                  />
+
+                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>ABOUT SECTION DETAILED BIO</Text>
+                  <TextInput
+                    style={[...inputStyle, styles.largeTextArea]}
+                    value={profile.aboutBio}
+                    onChangeText={t => setProfile(p => ({ ...p, aboutBio: t }))}
+                    multiline
+                    numberOfLines={5}
+                    placeholder="Comprehensive clinical background and achievements..."
+                    placeholderTextColor={theme.colors.textMuted}
+                  />
+                </View>
+
+                {/* Clinic & OPD Contact Card */}
                 <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
                   <View style={styles.sectionHeader}>
                     <View style={[styles.cardIconPill, { backgroundColor: theme.colors.primaryLight }]}>
                       <Text style={{ fontSize: 18 }}>🏥</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Clinic & OPD Details</Text>
+                      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Clinic & OPD Contact</Text>
                       <Text style={[styles.sectionSubtitle, { color: theme.colors.textMuted }]}>
-                        Timings, consultation links, & contact
+                        Phone, email, location, hours & Meet link
                       </Text>
                     </View>
                   </View>
 
                   <View style={styles.row}>
                     <View style={styles.col}>
-                      <Text style={[styles.label, { color: theme.colors.textSecondary }]}>PRIMARY PHONE</Text>
+                      <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 0 }]}>PRIMARY PHONE</Text>
                       <TextInput
-                        style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                        style={inputStyle}
                         value={profile.phone}
                         onChangeText={t => setProfile(p => ({ ...p, phone: t }))}
                         placeholder="+91-9889527343"
@@ -373,31 +508,40 @@ export default function ContentScreen() {
                       />
                     </View>
                     <View style={styles.col}>
-                      <Text style={[styles.label, { color: theme.colors.textSecondary }]}>CLINIC EMAIL</Text>
+                      <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 0 }]}>LOCATION</Text>
                       <TextInput
-                        style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                        value={profile.email}
-                        onChangeText={t => setProfile(p => ({ ...p, email: t }))}
-                        placeholder="askdrshivasingh@gmail.com"
+                        style={inputStyle}
+                        value={profile.location}
+                        onChangeText={t => setProfile(p => ({ ...p, location: t }))}
+                        placeholder="Lucknow, UP"
                         placeholderTextColor={theme.colors.textMuted}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
                       />
                     </View>
                   </View>
 
+                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>CLINIC EMAIL</Text>
+                  <TextInput
+                    style={inputStyle}
+                    value={profile.email}
+                    onChangeText={t => setProfile(p => ({ ...p, email: t }))}
+                    placeholder="askdrshivasingh@gmail.com"
+                    placeholderTextColor={theme.colors.textMuted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+
                   <Text style={[styles.label, { color: theme.colors.textSecondary }]}>OPD HOURS / TIMINGS</Text>
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                    style={inputStyle}
                     value={profile.hours}
                     onChangeText={t => setProfile(p => ({ ...p, hours: t }))}
-                    placeholder="e.g. Mon–Sat · 9:00 AM – 12:00 PM & 4:00 PM – 7:00 PM"
+                    placeholder="Mon–Sat · 9:00 AM – 7:00 PM"
                     placeholderTextColor={theme.colors.textMuted}
                   />
 
-                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>GOOGLE MEET CONSULTATION ROOM URL</Text>
+                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>GOOGLE MEET CONSULTATION ROOM LINK</Text>
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                    style={inputStyle}
                     value={profile.googleMeetLink}
                     onChangeText={t => setProfile(p => ({ ...p, googleMeetLink: t }))}
                     placeholder="https://meet.google.com/shv-care-meet"
@@ -407,64 +551,447 @@ export default function ContentScreen() {
 
                   <Text style={[styles.label, { color: theme.colors.textSecondary }]}>CLINIC ADDRESS</Text>
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                    style={inputStyle}
                     value={profile.address}
                     onChangeText={t => setProfile(p => ({ ...p, address: t }))}
-                    placeholder="e.g. Sahara City Homes, IIM Road, Lucknow"
+                    placeholder="Sahara City Homes, IIM Road, Lucknow"
                     placeholderTextColor={theme.colors.textMuted}
                   />
+                </View>
+
+                {/* Hero Stats Bar Highlights Card */}
+                <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+                  <View style={styles.subHeaderBar}>
+                    <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Hero Stats Bar Highlights</Text>
+                    <TouchableOpacity
+                      onPress={() => setProfile(p => ({ ...p, stats: [...(p.stats || []), { num: '10+', label: 'New Metric' }] }))}
+                      style={[styles.addSmallBtn, { backgroundColor: theme.colors.primary }]}
+                    >
+                      <Text style={styles.addSmallBtnText}>+ Add</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {(profile.stats || []).length === 0 ? (
+                    <Text style={[styles.emptyHint, { color: theme.colors.textMuted }]}>
+                      No stats configured yet. Tap + Add to add one.
+                    </Text>
+                  ) : (
+                    (profile.stats || []).map((st, idx) => (
+                      <View
+                        key={idx}
+                        style={[styles.innerItemBox, { backgroundColor: theme.colors.surfaceHighlight, borderColor: theme.colors.border }]}
+                      >
+                        <View style={styles.row}>
+                          <View style={{ flex: 0.7 }}>
+                            <Text style={[styles.miniLabel, { color: theme.colors.textMuted }]}>VALUE</Text>
+                            <TextInput
+                              style={inputStyle}
+                              value={st.num || ''}
+                              onChangeText={v => updateStatField(idx, 'num', v)}
+                            />
+                          </View>
+                          <View style={{ flex: 1.5 }}>
+                            <Text style={[styles.miniLabel, { color: theme.colors.textMuted }]}>LABEL</Text>
+                            <TextInput
+                              style={inputStyle}
+                              value={st.label || ''}
+                              onChangeText={v => updateStatField(idx, 'label', v)}
+                            />
+                          </View>
+                          <TouchableOpacity
+                            onPress={() =>
+                              setProfile(p => ({ ...p, stats: (p.stats || []).filter((_, i) => i !== idx) }))
+                            }
+                            style={styles.inlineDelBtn}
+                          >
+                            <Text style={{ fontSize: 15 }}>🗑️</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))
+                  )}
                 </View>
               </View>
             )}
 
-            {/* Section 3: Doctor Biographies */}
-            {activeSection === 'biographies' && (
-              <View>
+            {/* 2. EXPERIENCE TIMELINE */}
+            {activeSection === 'experience' && (
+              <View style={{ gap: 12 }}>
                 <SubViewBackBar
                   onBack={goBackToMenu}
-                  breadcrumb="CMS / Doctor Biographies"
+                  breadcrumb="CMS / Experience"
                   theme={theme}
                 />
-                <View style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-                  <View style={styles.sectionHeader}>
-                    <View style={[styles.cardIconPill, { backgroundColor: theme.colors.primaryLight }]}>
-                      <Text style={{ fontSize: 18 }}>📝</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Doctor Biographies</Text>
-                      <Text style={[styles.sectionSubtitle, { color: theme.colors.textMuted }]}>
-                        Website summary and detailed clinical bio
-                      </Text>
-                    </View>
-                  </View>
 
-                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>HERO / INTRO SUMMARY</Text>
-                  <TextInput
-                    style={[styles.input, styles.textArea, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                    value={profile.heroBio}
-                    onChangeText={t => setProfile(p => ({ ...p, heroBio: t }))}
-                    multiline
-                    numberOfLines={4}
-                    placeholder="Brief tagline for the top of the webpage..."
-                    placeholderTextColor={theme.colors.textMuted}
-                  />
-
-                  <Text style={[styles.label, { color: theme.colors.textSecondary }]}>FULL CLINICAL ABOUT BIO</Text>
-                  <TextInput
-                    style={[styles.input, styles.largeTextArea, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                    value={profile.aboutBio}
-                    onChangeText={t => setProfile(p => ({ ...p, aboutBio: t }))}
-                    multiline
-                    numberOfLines={6}
-                    placeholder="Comprehensive clinical background, NABH accreditations, and achievements..."
-                    placeholderTextColor={theme.colors.textMuted}
-                  />
+                <View style={styles.subHeaderBar}>
+                  <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                    Career Roles ({experience.length})
+                  </Text>
+                  <AnimatedScaleButton
+                    onPress={addExperience}
+                    style={[styles.addSmallBtn, { backgroundColor: theme.colors.primary }]}
+                  >
+                    <Text style={styles.addSmallBtnText}>+ Add Role</Text>
+                  </AnimatedScaleButton>
                 </View>
+
+                {experience.map((exp, idx) => (
+                  <View
+                    key={exp.id || idx}
+                    style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  >
+                    <View style={styles.itemCardTop}>
+                      <Text style={[styles.itemTag, { color: theme.colors.primary }]}>Role #{idx + 1}</Text>
+                      <TouchableOpacity onPress={() => removeListItem(setExperience, idx)}>
+                        <Text style={styles.deleteLink}>🗑️ Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 4 }]}>DESIGNATION / ROLE TITLE</Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={exp.role || ''}
+                      onChangeText={v => updateListField(setExperience, idx, 'role', v)}
+                    />
+
+                    <View style={styles.row}>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>HOSPITAL / ORG</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={exp.org || ''}
+                          onChangeText={v => updateListField(setExperience, idx, 'org', v)}
+                        />
+                      </View>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>LOCATION</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={exp.loc || ''}
+                          onChangeText={v => updateListField(setExperience, idx, 'loc', v)}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.row}>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>TIME PERIOD</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={exp.date || ''}
+                          onChangeText={v => updateListField(setExperience, idx, 'date', v)}
+                        />
+                      </View>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>UNIT BADGE</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={exp.badge || ''}
+                          onChangeText={v => updateListField(setExperience, idx, 'badge', v)}
+                        />
+                      </View>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>KEY RESPONSIBILITIES (ONE PER LINE)</Text>
+                    <TextInput
+                      style={[...inputStyle, styles.textArea]}
+                      multiline
+                      numberOfLines={3}
+                      value={(exp.points || []).join('\n')}
+                      onChangeText={v => updateListField(setExperience, idx, 'points', v.split('\n').filter(Boolean))}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* 3. SKILLS & COMPETENCIES */}
+            {activeSection === 'skills' && (
+              <View style={{ gap: 12 }}>
+                <SubViewBackBar
+                  onBack={goBackToMenu}
+                  breadcrumb="CMS / Skills"
+                  theme={theme}
+                />
+
+                <View style={styles.subHeaderBar}>
+                  <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                    Clinical Competencies ({skills.length})
+                  </Text>
+                  <AnimatedScaleButton
+                    onPress={addSkill}
+                    style={[styles.addSmallBtn, { backgroundColor: theme.colors.primary }]}
+                  >
+                    <Text style={styles.addSmallBtnText}>+ Add Skill</Text>
+                  </AnimatedScaleButton>
+                </View>
+
+                {skills.map((sk, idx) => (
+                  <View
+                    key={sk.id || idx}
+                    style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  >
+                    <View style={styles.itemCardTop}>
+                      <Text style={[styles.itemTag, { color: theme.colors.primary }]}>Skill #{idx + 1}</Text>
+                      <TouchableOpacity onPress={() => removeListItem(setSkills, idx)}>
+                        <Text style={styles.deleteLink}>🗑️ Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.row}>
+                      <View style={{ flex: 0.4 }}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 4 }]}>ICON</Text>
+                        <TextInput
+                          style={[...inputStyle, { textAlign: 'center', fontSize: 18 }]}
+                          value={sk.icon || '🩺'}
+                          onChangeText={v => updateListField(setSkills, idx, 'icon', v)}
+                        />
+                      </View>
+                      <View style={{ flex: 1.6 }}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 4 }]}>SKILL TITLE</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={sk.title || ''}
+                          onChangeText={v => updateListField(setSkills, idx, 'title', v)}
+                        />
+                      </View>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>CATEGORY</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 4 }}>
+                      {SKILL_CATEGORIES.map(cat => {
+                        const selected = (sk.cat || 'Procedures') === cat;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
+                            onPress={() => updateListField(setSkills, idx, 'cat', cat)}
+                            style={[
+                              styles.chipBtn,
+                              {
+                                backgroundColor: selected ? theme.colors.primary : theme.colors.surfaceHighlight,
+                                borderColor: selected ? theme.colors.primary : theme.colors.border
+                              }
+                            ]}
+                          >
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: selected ? '#fff' : theme.colors.textSecondary }}>
+                              {cat}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>PROFICIENCY ({sk.prof || 90}%)</Text>
+                    <View style={styles.profRow}>
+                      <TouchableOpacity
+                        style={[styles.stepBtn, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceHighlight }]}
+                        onPress={() => updateListField(setSkills, idx, 'prof', Math.max(50, (Number(sk.prof) || 90) - 5))}
+                      >
+                        <Text style={[styles.stepBtnText, { color: theme.colors.text }]}>−5%</Text>
+                      </TouchableOpacity>
+                      <View style={[styles.profBarTrack, { backgroundColor: theme.colors.surfaceHighlight }]}>
+                        <View style={[styles.profBarFill, { width: `${Math.min(100, Math.max(10, Number(sk.prof) || 90))}%`, backgroundColor: theme.colors.primary }]} />
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.stepBtn, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceHighlight }]}
+                        onPress={() => updateListField(setSkills, idx, 'prof', Math.min(100, (Number(sk.prof) || 90) + 5))}
+                      >
+                        <Text style={[styles.stepBtnText, { color: theme.colors.text }]}>+5%</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>DESCRIPTION</Text>
+                    <TextInput
+                      style={[...inputStyle, styles.textArea]}
+                      multiline
+                      numberOfLines={2}
+                      value={sk.desc || ''}
+                      onChangeText={v => updateListField(setSkills, idx, 'desc', v)}
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* 4. EDUCATION & QUALIFICATIONS */}
+            {activeSection === 'education' && (
+              <View style={{ gap: 12 }}>
+                <SubViewBackBar
+                  onBack={goBackToMenu}
+                  breadcrumb="CMS / Education"
+                  theme={theme}
+                />
+
+                <View style={styles.subHeaderBar}>
+                  <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                    Qualifications ({education.length})
+                  </Text>
+                  <AnimatedScaleButton
+                    onPress={addEducation}
+                    style={[styles.addSmallBtn, { backgroundColor: theme.colors.primary }]}
+                  >
+                    <Text style={styles.addSmallBtnText}>+ Add Degree</Text>
+                  </AnimatedScaleButton>
+                </View>
+
+                {education.map((edu, idx) => (
+                  <View
+                    key={edu.id || idx}
+                    style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  >
+                    <View style={styles.itemCardTop}>
+                      <Text style={[styles.itemTag, { color: theme.colors.primary }]}>Qualification #{idx + 1}</Text>
+                      <TouchableOpacity onPress={() => removeListItem(setEducation, idx)}>
+                        <Text style={styles.deleteLink}>🗑️ Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 4 }]}>DEGREE NAME</Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={edu.deg || ''}
+                      onChangeText={v => updateListField(setEducation, idx, 'deg', v)}
+                    />
+
+                    <View style={styles.row}>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>SHORT FORM</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={edu.sf || ''}
+                          onChangeText={v => updateListField(setEducation, idx, 'sf', v)}
+                        />
+                      </View>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>PASSING YEAR</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={edu.year || ''}
+                          onChangeText={v => updateListField(setEducation, idx, 'year', v)}
+                        />
+                      </View>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>INSTITUTION</Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={edu.inst || ''}
+                      onChangeText={v => updateListField(setEducation, idx, 'inst', v)}
+                    />
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>UNIVERSITY / BOARD</Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={edu.uni || ''}
+                      onChangeText={v => updateListField(setEducation, idx, 'uni', v)}
+                    />
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>BADGES / HIGHLIGHTS (COMMA SEPARATED)</Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={(edu.badges || []).join(', ')}
+                      onChangeText={v =>
+                        updateListField(setEducation, idx, 'badges', v.split(',').map(s => s.trim()).filter(Boolean))
+                      }
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* 5. ACHIEVEMENTS & RECOGNITION */}
+            {activeSection === 'achievements' && (
+              <View style={{ gap: 12 }}>
+                <SubViewBackBar
+                  onBack={goBackToMenu}
+                  breadcrumb="CMS / Achievements"
+                  theme={theme}
+                />
+
+                <View style={styles.subHeaderBar}>
+                  <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                    Achievements ({achievements.length})
+                  </Text>
+                  <AnimatedScaleButton
+                    onPress={addAchievement}
+                    style={[styles.addSmallBtn, { backgroundColor: theme.colors.primary }]}
+                  >
+                    <Text style={styles.addSmallBtnText}>+ Add Award</Text>
+                  </AnimatedScaleButton>
+                </View>
+
+                {achievements.map((ach, idx) => (
+                  <View
+                    key={ach.id || idx}
+                    style={[styles.sectionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
+                  >
+                    <View style={styles.itemCardTop}>
+                      <Text style={[styles.itemTag, { color: theme.colors.primary }]}>Achievement #{idx + 1}</Text>
+                      <TouchableOpacity onPress={() => removeListItem(setAchievements, idx)}>
+                        <Text style={styles.deleteLink}>🗑️ Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.row}>
+                      <View style={{ flex: 0.4 }}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 4 }]}>ICON</Text>
+                        <TextInput
+                          style={[...inputStyle, { textAlign: 'center', fontSize: 18 }]}
+                          value={ach.icon || '🏅'}
+                          onChangeText={v => updateListField(setAchievements, idx, 'icon', v)}
+                        />
+                      </View>
+                      <View style={{ flex: 1.6 }}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 4 }]}>TITLE</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={ach.title || ''}
+                          onChangeText={v => updateListField(setAchievements, idx, 'title', v)}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.row}>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>CATEGORY</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={ach.cat || ''}
+                          onChangeText={v => updateListField(setAchievements, idx, 'cat', v)}
+                        />
+                      </View>
+                      <View style={styles.col}>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>YEAR</Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={ach.year || ''}
+                          onChangeText={v => updateListField(setAchievements, idx, 'year', v)}
+                        />
+                      </View>
+                    </View>
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>IMPACT LABEL</Text>
+                    <TextInput
+                      style={inputStyle}
+                      value={ach.impact || ''}
+                      onChangeText={v => updateListField(setAchievements, idx, 'impact', v)}
+                    />
+
+                    <Text style={[styles.label, { color: theme.colors.textSecondary }]}>DESCRIPTION</Text>
+                    <TextInput
+                      style={[...inputStyle, styles.textArea]}
+                      multiline
+                      numberOfLines={3}
+                      value={ach.desc || ''}
+                      onChangeText={v => updateListField(setAchievements, idx, 'desc', v)}
+                    />
+                  </View>
+                ))}
               </View>
             )}
           </Animated.View>
 
-          {/* Save & Reset Bottom Action Buttons (only shown inside active section form) */}
+          {/* Save & Reset Bottom Action Buttons (only shown inside active section editor) */}
           {activeSection !== null && (
             <View style={styles.btnRow}>
               <AnimatedScaleButton
@@ -565,6 +1092,89 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     marginTop: 2
   },
+  subHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4
+  },
+  addSmallBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10
+  },
+  addSmallBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800'
+  },
+  innerItemBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 10,
+    marginTop: 10
+  },
+  miniLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    marginBottom: 4
+  },
+  inlineDelBtn: {
+    justifyContent: 'flex-end',
+    paddingBottom: 10,
+    paddingHorizontal: 6
+  },
+  itemCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6
+  },
+  itemTag: {
+    fontSize: 12,
+    fontWeight: '800'
+  },
+  deleteLink: {
+    color: '#ef4444',
+    fontSize: 12,
+    fontWeight: '700'
+  },
+  chipBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1
+  },
+  profRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4
+  },
+  stepBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1
+  },
+  stepBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700'
+  },
+  profBarTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden'
+  },
+  profBarFill: {
+    height: '100%',
+    borderRadius: 4
+  },
+  emptyHint: {
+    fontSize: 12.5,
+    marginTop: 6
+  },
   label: {
     fontSize: 11,
     fontWeight: '700',
@@ -580,11 +1190,11 @@ const styles = StyleSheet.create({
     fontSize: 14
   },
   textArea: {
-    minHeight: 80,
+    minHeight: 74,
     textAlignVertical: 'top'
   },
   largeTextArea: {
-    minHeight: 130,
+    minHeight: 120,
     textAlignVertical: 'top'
   },
   row: {

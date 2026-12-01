@@ -66,6 +66,7 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
 
   const recentApts = stats?.recent?.appointments || [];
   const recentMsgs = stats?.recent?.messages || [];
+  const recentReviews = stats?.recent?.reviews || [];
 
   const getInitials = (name) => {
     if (!name) return 'P';
@@ -380,6 +381,58 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
                 </View>
                 <Text numberOfLines={2} style={[styles.msgBody, { color: theme.colors.textMuted }]}>
                   {msg.message}
+                </Text>
+              </AnimatedScaleButton>
+            </FadeInSlideCard>
+          ))
+        )}
+
+        {/* Recent Reviews Section */}
+        <View style={[styles.sectionHeader, { marginTop: 14 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginBottom: 0 }]}>
+            RECENT PATIENT REVIEWS
+          </Text>
+          <TouchableOpacity onPress={() => onNavigateTab('reviews')}>
+            <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
+              All Reviews ({counts.totalReviews}) →
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {recentReviews.length === 0 ? (
+          <View style={[styles.emptyBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
+            <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No reviews submitted yet.</Text>
+          </View>
+        ) : (
+          recentReviews.map((rev, idx) => (
+            <FadeInSlideCard key={rev.id || idx} index={idx + 5}>
+              <AnimatedScaleButton
+                scaleTo={0.98}
+                style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}
+                onPress={() => onNavigateTab('reviews')}
+              >
+                <View style={styles.itemTop}>
+                  <View style={styles.patientRowLeft}>
+                    <View style={[styles.initialsAvatar, { backgroundColor: theme.colors.surfaceHighlight, borderColor: '#f59e0b' }]}>
+                      <Text style={[styles.initialsText, { color: '#d97706' }]}>
+                        {getInitials(rev.name)}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.itemName, { color: theme.colors.text }]} numberOfLines={1}>
+                        {rev.name}
+                      </Text>
+                      <Text style={[styles.itemMeta, { color: theme.colors.textMuted }]} numberOfLines={1}>
+                        {rev.relation || rev.role || 'Patient'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '800' }}>
+                    {'★'.repeat(Math.max(1, Math.min(5, Math.round(Number(rev.rating) || 5))))}
+                  </Text>
+                </View>
+                <Text numberOfLines={2} style={[styles.msgBody, { color: theme.colors.textSecondary }]}>
+                  "{rev.text || rev.comment || ''}"
                 </Text>
               </AnimatedScaleButton>
             </FadeInSlideCard>

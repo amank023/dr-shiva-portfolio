@@ -283,10 +283,11 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
               const name = item.patientName || item.name || 'Unnamed Patient';
               const phone = item.phone || '';
               const date = item.date || 'Unspecified Date';
-              const time = item.time || 'General OPD';
+              const time = item.time_slot || item.time || 'General OPD';
               const service = item.service || item.type || 'Clinical Visit';
               const reason = item.reason || item.message || '';
               const status = item.status || 'pending';
+              const meetUrl = item.meet_link || 'https://meet.google.com';
               const accentColor =
                 status === 'confirmed'
                   ? '#10b981'
@@ -312,6 +313,11 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                   {/* Top Row: Patient Name & Status */}
                   <View style={styles.cardHeader}>
                     <View style={styles.patientInfo}>
+                      {item.apt_id ? (
+                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: theme.colors.textMuted, marginBottom: 2 }}>
+                          #{item.apt_id}
+                        </Text>
+                      ) : null}
                       <Text style={[styles.patientName, { color: theme.colors.text }]}>{name}</Text>
                       <Text style={[styles.patientService, { color: theme.colors.primary }]}>
                         🩺 {service}
@@ -369,12 +375,12 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                     <TouchableOpacity
                       style={[styles.actionBtn, styles.meetBtn]}
                       onPress={() =>
-                        Linking.openURL('https://meet.google.com').catch(() =>
+                        Linking.openURL(meetUrl).catch(() =>
                           Alert.alert('Tele-OPD', 'Please open Google Meet directly or check app permissions.')
                         )
                       }
                     >
-                      <Text style={styles.actionBtnText}>💻 Meet</Text>
+                      <Text style={styles.actionBtnText}>{item.meet_link ? '📹 Meet ↗' : '💻 Meet'}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -420,7 +426,55 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
               <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Update Status</Text>
               <Text style={[styles.modalSubtitle, { color: theme.colors.textSecondary }]}>
                 {statusModalItem.patientName || statusModalItem.name}
+                {statusModalItem.apt_id ? ` · #${statusModalItem.apt_id}` : ''}
               </Text>
+
+              {/* Meet Link quick editor (when Video Call or link present) */}
+              <View style={{ marginBottom: 12 }}>
+                <Text style={[styles.inputLabel, { color: theme.colors.textSecondary, marginTop: 0 }]}>
+                  GOOGLE MEET LINK (OPTIONAL)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        flex: 1,
+                        marginBottom: 0,
+                        backgroundColor: theme.colors.surfaceHighlight,
+                        color: theme.colors.text,
+                        borderColor: theme.colors.border
+                      }
+                    ]}
+                    placeholder="https://meet.google.com/..."
+                    placeholderTextColor={theme.colors.textMuted}
+                    autoCapitalize="none"
+                    value={statusModalItem.meet_link || ''}
+                    onChangeText={t => setStatusModalItem(prev => ({ ...prev, meet_link: t }))}
+                  />
+                  <TouchableOpacity
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 11,
+                      borderRadius: 10,
+                      backgroundColor: '#10b981'
+                    }}
+                    onPress={async () => {
+                      try {
+                        await updateAppointment(statusModalItem.id, { meet_link: statusModalItem.meet_link || '' });
+                        setAppointments(prev =>
+                          prev.map(a => (a.id === statusModalItem.id ? { ...a, meet_link: statusModalItem.meet_link || '' } : a))
+                        );
+                        Alert.alert('Saved', 'Google Meet link updated.');
+                      } catch (err) {
+                        Alert.alert('Error', err.message || 'Could not update link.');
+                      }
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Save</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
 
               {['pending', 'confirmed', 'completed', 'cancelled'].map(st => (
                 <TouchableOpacity

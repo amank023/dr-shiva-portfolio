@@ -33,7 +33,7 @@ const SETTINGS_MENU_ITEMS = [
   { key: 'about', label: 'About App', icon: 'ℹ️' }
 ];
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ resetKey = 0 }) {
   const { theme } = useTheme();
   const nav = useAppNavigation();
 
@@ -50,6 +50,10 @@ export default function SettingsScreen() {
     activeViewRef.current = null;
     setActiveView(null);
   }, []);
+
+  useEffect(() => {
+    goBackToMenu();
+  }, [resetKey, goBackToMenu]);
 
   useEffect(() => {
     if (!nav?.registerSubBackHandler) return;
