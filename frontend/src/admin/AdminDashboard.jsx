@@ -17,6 +17,7 @@ import {
   CalendarCheck,
   Inbox,
   Star,
+  Activity,
   Settings,
   LogOut,
   ExternalLink,
@@ -144,8 +145,9 @@ export default function AdminDashboard({ onLogout, onBackToSite }) {
     { id: 'chatlogs',     label: 'Bot Logs', icon: Bot },
     { id: 'appointments', label: 'Visits',   icon: CalendarCheck, badge: stats?.counts?.pendingAppointments, badgeColor: 'bg-amber-500' },
     { id: 'messages',     label: 'Inbox',    icon: Inbox,         badge: stats?.counts?.unreadMessages,      badgeColor: 'bg-rose-500' },
-    { id: 'reviews',      label: 'Reviews',  icon: Star },
-    { id: 'settings',     label: 'Settings', icon: Settings }
+    { id: 'reviews',      label: 'Reviews',          icon: Star },
+    { id: 'activity',     label: 'Activity History', icon: Activity },
+    { id: 'settings',     label: 'Settings',         icon: Settings }
   ]
 
   const doctorName = content?.profile?.name || 'Dr. Shiva Singh'

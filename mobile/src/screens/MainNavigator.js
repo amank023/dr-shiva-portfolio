@@ -40,7 +40,7 @@ import ActivityScreen from './ActivityScreen';
 const doctorAvatar = require('../../assets/doctor.jpg');
 const HALF_SCREEN_OFFSET = Math.ceil(Dimensions.get('window').width * 0.55);
 
-// Exact menu order: 1. CMS, 2. Bot Logs, 3. Visits, 4. Inbox, 5. Reviews, 6. Settings (+ 7. Logout at bottom)
+// Exact menu order: 1. CMS, 2. Bot Logs, 3. Visits, 4. Inbox, 5. Reviews, 6. Activity History, 7. Settings (+ Logout at bottom)
 // Overview is accessible by tapping the compact doctor profile header and always remains the root/last page
 const MENU_ITEMS = [
   {
@@ -69,6 +69,11 @@ const MENU_ITEMS = [
     key: 'reviews',
     label: 'Reviews',
     icon: '⭐'
+  },
+  {
+    key: 'activity',
+    label: 'Activity History',
+    icon: '📋'
   },
   {
     key: 'settings',
