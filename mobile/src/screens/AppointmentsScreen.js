@@ -21,6 +21,12 @@ import {
 import Header from '../components/Header';
 import StatusBadge from '../components/StatusBadge';
 import { FadeInSlideCard, AnimatedScaleButton } from '../components/MedicalUI';
+import {
+  COUNTRY_PHONE_RULES,
+  getCountryRule,
+  sanitizeLocalDigits,
+  validateBookingForm
+} from '../utils/bookingValidation';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -50,6 +56,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     patientName: '',
+    countryCode: '+91',
     phone: '',
     email: '',
     date: new Date().toISOString().split('T')[0],
@@ -58,6 +65,8 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
     reason: '',
     status: 'pending'
   });
+
+  const activePhoneRule = getCountryRule(formData.countryCode);
 
   // Modal State for Status Picker
   const [statusModalItem, setStatusModalItem] = useState(null);
@@ -123,22 +132,38 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
   };
 
   const handleCreateSubmit = async () => {
-    if (!formData.patientName.trim()) {
-      Alert.alert('Required Field', 'Please enter patient name.');
-      return;
-    }
-    if (!formData.phone.trim()) {
-      Alert.alert('Required Field', 'Please enter patient contact number.');
+    const check = validateBookingForm({
+      name: formData.patientName,
+      countryCode: formData.countryCode,
+      phone: formData.phone,
+      reason: formData.reason,
+      email: formData.email,
+      date: formData.date,
+      time: formData.time
+    });
+    if (!check.valid) {
+      Alert.alert('Invalid Booking Details', check.error);
       return;
     }
 
     setSaving(true);
     try {
-      const created = await createAppointment(formData);
+      await createAppointment({
+        name: check.cleanName,
+        phone: check.formattedPhone,
+        email: formData.email.trim(),
+        date: formData.date.trim(),
+        time_slot: formData.time.trim(),
+        service: formData.service.trim() || 'General Consultation',
+        reason: check.cleanReason,
+        type: 'In-Person',
+        source: 'mobile_admin'
+      });
       Alert.alert('Success', 'New appointment booked successfully.');
       setIsModalVisible(false);
       setFormData({
         patientName: '',
+        countryCode: '+91',
         phone: '',
         email: '',
         date: new Date().toISOString().split('T')[0],
@@ -520,15 +545,85 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                 onChangeText={t => setFormData(prev => ({ ...prev, patientName: t }))}
               />
 
-              <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>PHONE NUMBER *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                placeholder="e.g. +91 98895 27343"
-                placeholderTextColor={theme.colors.textMuted}
-                keyboardType="phone-pad"
-                value={formData.phone}
-                onChangeText={t => setFormData(prev => ({ ...prev, phone: t }))}
-              />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>PHONE NUMBER *</Text>
+                <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.colors.primary, marginTop: 8 }}>
+                  {formData.phone.length}/{activePhoneRule.max} digits ({activePhoneRule.iso})
+                </Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6, marginBottom: 8 }}
+              >
+                {COUNTRY_PHONE_RULES.map(rule => {
+                  const selected = formData.countryCode === rule.code;
+                  return (
+                    <TouchableOpacity
+                      key={rule.code}
+                      onPress={() =>
+                        setFormData(prev => ({
+                          ...prev,
+                          countryCode: rule.code,
+                          phone: sanitizeLocalDigits(prev.phone, rule.max)
+                        }))
+                      }
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 9,
+                        borderWidth: 1,
+                        backgroundColor: selected ? theme.colors.primary : theme.colors.surfaceHighlight,
+                        borderColor: selected ? theme.colors.primary : theme.colors.border
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: selected ? '#fff' : theme.colors.text }}>
+                        {rule.code} {rule.iso}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View
+                  style={[
+                    styles.input,
+                    {
+                      width: 66,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: theme.colors.surfaceHighlight,
+                      borderColor: theme.colors.border
+                    }
+                  ]}
+                >
+                  <Text style={{ fontWeight: '800', fontSize: 13.5, color: theme.colors.primary }}>
+                    {formData.countryCode}
+                  </Text>
+                </View>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      flex: 1,
+                      backgroundColor: theme.colors.surfaceHighlight,
+                      color: theme.colors.text,
+                      borderColor: theme.colors.border
+                    }
+                  ]}
+                  placeholder={`${activePhoneRule.example} (${activePhoneRule.min} digits)`}
+                  placeholderTextColor={theme.colors.textMuted}
+                  keyboardType="phone-pad"
+                  maxLength={activePhoneRule.max}
+                  value={formData.phone}
+                  onChangeText={t =>
+                    setFormData(prev => ({
+                      ...prev,
+                      phone: sanitizeLocalDigits(t, activePhoneRule.max)
+                    }))
+                  }
+                />
+              </View>
 
               <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>EMAIL ADDRESS</Text>
               <TextInput
@@ -573,10 +668,10 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                 onChangeText={t => setFormData(prev => ({ ...prev, service: t }))}
               />
 
-              <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>SYMPTOMS / NOTES</Text>
+              <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>REASON FOR VISIT *</Text>
               <TextInput
                 style={[styles.input, styles.textArea, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                placeholder="Brief reason for visit or patient remarks..."
+                placeholder="Required: describe symptoms or reason for visit..."
                 placeholderTextColor={theme.colors.textMuted}
                 multiline
                 numberOfLines={3}

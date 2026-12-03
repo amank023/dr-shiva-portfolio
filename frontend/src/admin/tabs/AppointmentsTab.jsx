@@ -1,5 +1,14 @@
 import { useState, useEffect } from 'react'
 import { getAppointments, updateAppointment, createAppointment } from '../../hooks/api'
+import {
+  COUNTRY_PHONE_RULES,
+  getCountryRule,
+  sanitizeLocalDigits,
+  validateCountryPhone,
+  validateName,
+  validateReason,
+  validateAge
+} from '../../utils/bookingValidation'
 import { Search, Plus, CheckCircle, XCircle, Clock, Check, MessageSquare, ExternalLink, Filter, Calendar, RefreshCw, AlertCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -21,9 +30,11 @@ export default function AppointmentsTab() {
   const [selectedApt, setSelectedApt]   = useState(null)
   const [modalAddOpen, setModalAddOpen] = useState(false)
   const [newApt, setNewApt]             = useState({
-    name: '', phone: '', age: '', gender: 'Male', type: 'In-Person',
+    name: '', countryCode: '+91', phone: '', age: '', gender: 'Male', type: 'In-Person',
     date: new Date().toISOString().split('T')[0], time_slot: '10:00 AM', reason: ''
   })
+
+  const activePhoneRule = getCountryRule(newApt.countryCode)
 
   const loadData = async () => {
     try {
@@ -60,20 +71,39 @@ export default function AppointmentsTab() {
 
   const handleCreateNew = async (e) => {
     e.preventDefault()
-    if (!newApt.name || !newApt.phone || !newApt.date || !newApt.time_slot) {
-      return toast.error('Please fill in required fields')
+    const nameErr = validateName(newApt.name)
+    if (nameErr) return toast.error(nameErr)
+
+    const phoneCheck = validateCountryPhone(newApt.phone, newApt.countryCode)
+    if (!phoneCheck.valid) return toast.error(phoneCheck.error)
+
+    const ageErr = validateAge(newApt.age)
+    if (ageErr) return toast.error(ageErr)
+
+    const reasonErr = validateReason(newApt.reason)
+    if (reasonErr) return toast.error(reasonErr)
+
+    if (!newApt.date || !newApt.time_slot) {
+      return toast.error('Please select appointment date and time slot')
     }
+
     try {
-      await createAppointment({ ...newApt, source: 'admin_dashboard' })
+      await createAppointment({
+        ...newApt,
+        name: newApt.name.trim(),
+        phone: phoneCheck.formatted,
+        reason: newApt.reason.trim(),
+        source: 'admin_dashboard'
+      })
       toast.success('Appointment added successfully')
       setModalAddOpen(false)
       setNewApt({
-        name: '', phone: '', age: '', gender: 'Male', type: 'In-Person',
+        name: '', countryCode: '+91', phone: '', age: '', gender: 'Male', type: 'In-Person',
         date: new Date().toISOString().split('T')[0], time_slot: '10:00 AM', reason: ''
       })
       loadData()
-    } catch {
-      toast.error('Failed to create appointment')
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to create appointment')
     }
   }
 
@@ -459,21 +489,48 @@ export default function AppointmentsTab() {
                   className="w-full bg-sky-50/50 dark:bg-white/5 border border-sky-100 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-200 outline-none focus:border-sky-500"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-3">
                 <div>
-                  <label className="block text-gray-400 mb-1">Phone *</label>
-                  <input
-                    required
-                    value={newApt.phone}
-                    onChange={e => setNewApt(p => ({ ...p, phone: e.target.value }))}
-                    placeholder="+91-XXXXXXXXXX"
-                    className="w-full bg-sky-50/50 dark:bg-white/5 border border-sky-100 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-200 outline-none focus:border-sky-500"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-gray-400">Phone *</label>
+                    <span className="text-[10px] text-sky-600 dark:text-sky-400 font-semibold">
+                      {(newApt.phone || '').length}/{activePhoneRule.max} digits ({activePhoneRule.iso})
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <select
+                      value={newApt.countryCode}
+                      onChange={e => {
+                        const code = e.target.value
+                        const rule = getCountryRule(code)
+                        setNewApt(p => ({ ...p, countryCode: code, phone: sanitizeLocalDigits(p.phone, rule.max) }))
+                      }}
+                      className="w-[116px] flex-shrink-0 bg-sky-50/50 dark:bg-white/5 border border-sky-100 dark:border-white/10 rounded-xl px-2 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200 outline-none focus:border-sky-500"
+                    >
+                      {COUNTRY_PHONE_RULES.map(r => (
+                        <option key={r.code} value={r.code}>
+                          {r.code} ({r.iso})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={activePhoneRule.max}
+                      value={newApt.phone}
+                      onChange={e => setNewApt(p => ({ ...p, phone: sanitizeLocalDigits(e.target.value, activePhoneRule.max) }))}
+                      placeholder={activePhoneRule.example}
+                      className="w-full bg-sky-50/50 dark:bg-white/5 border border-sky-100 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-gray-800 dark:text-gray-200 outline-none focus:border-sky-500"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-gray-400 mb-1">Age</label>
                   <input
                     type="number"
+                    min={0}
+                    max={120}
                     value={newApt.age}
                     onChange={e => setNewApt(p => ({ ...p, age: e.target.value }))}
                     placeholder="e.g. 45"
@@ -542,8 +599,9 @@ export default function AppointmentsTab() {
                 </div>
               )}
               <div>
-                <label className="block text-gray-400 mb-1">Reason for Visit</label>
+                <label className="block text-gray-400 mb-1">Reason for Visit *</label>
                 <textarea
+                  required
                   rows={2}
                   value={newApt.reason}
                   onChange={e => setNewApt(p => ({ ...p, reason: e.target.value }))}

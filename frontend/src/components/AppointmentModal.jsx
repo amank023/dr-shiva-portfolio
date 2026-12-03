@@ -1,5 +1,14 @@
 import { useState, useEffect } from 'react'
 import { createAppointment, getAppointments } from '../hooks/api'
+import {
+  COUNTRY_PHONE_RULES,
+  getCountryRule,
+  sanitizeLocalDigits,
+  validateCountryPhone,
+  validateName,
+  validateReason,
+  validateAge
+} from '../utils/bookingValidation'
 import toast from 'react-hot-toast'
 
 const SLOTS = ['09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','02:00 PM','02:30 PM','03:00 PM','04:00 PM','04:30 PM','05:00 PM']
@@ -11,12 +20,25 @@ export default function AppointmentModal({ open, onClose }) {
   const [copiedMeet, setCopiedMeet] = useState(false)
   const [busy, setBusy]         = useState(false)
   const [errors, setErrors]     = useState({})
+  const [countryCode, setCountryCode] = useState('+91')
   const [appointments, setAppointments] = useState([])
   const [data, setData]         = useState({ name:'', phone:'', age:'', gender:'', reason:'', type:'In-Person', date:'', alt_date:'', time_slot:'' })
 
+  const activeRule = getCountryRule(countryCode)
+
   const set = k => e => {
-    setData(d => ({ ...d, [k]: e.target.value }))
+    const raw = e.target.value
+    const nextVal = k === 'phone' ? sanitizeLocalDigits(raw, activeRule.max) : raw
+    setData(d => ({ ...d, [k]: nextVal }))
     if (errors[k]) setErrors(prev => ({ ...prev, [k]: '' }))
+  }
+
+  const handleCountryChange = (e) => {
+    const nextCode = e.target.value
+    const nextRule = getCountryRule(nextCode)
+    setCountryCode(nextCode)
+    setData(d => ({ ...d, phone: sanitizeLocalDigits(d.phone, nextRule.max) }))
+    if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }))
   }
 
   useEffect(() => {
@@ -26,23 +48,36 @@ export default function AppointmentModal({ open, onClose }) {
         .catch(() => {})
     } else {
       setTimeout(() => {
-        setStep(1); setAptId(''); setMeetLink(''); setCopiedMeet(false); setErrors({})
+        setStep(1); setAptId(''); setMeetLink(''); setCopiedMeet(false); setErrors({}); setCountryCode('+91')
         setData({ name:'', phone:'', age:'', gender:'', reason:'', type:'In-Person', date:'', alt_date:'', time_slot:'' })
       }, 350)
     }
   }, [open])
 
-  const next2 = () => {
+  const getStep1Errors = () => {
     const errs = {}
-    if (!data.name.trim())  errs.name  = 'Please enter patient full name'
-    if (!data.phone.trim()) errs.phone = 'Please enter contact phone number'
+    const nameErr = validateName(data.name)
+    if (nameErr) errs.name = nameErr
+    const phoneCheck = validateCountryPhone(data.phone, countryCode)
+    if (!phoneCheck.valid) errs.phone = phoneCheck.error
+    const ageErr = validateAge(data.age)
+    if (ageErr) errs.age = ageErr
+    const reasonErr = validateReason(data.reason)
+    if (reasonErr) errs.reason = reasonErr
+    return { errs, phoneCheck }
+  }
+
+  const next2 = () => {
+    const { errs } = getStep1Errors()
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
-      toast.error('Please enter patient name and contact phone')
-      return
+      const firstErr = errs.name || errs.phone || errs.age || errs.reason
+      toast.error(firstErr)
+      return false
     }
     setErrors({})
     setStep(2)
+    return true
   }
   const next3 = () => {
     if (!data.date)      return toast.error('Please select an appointment date')
@@ -50,9 +85,22 @@ export default function AppointmentModal({ open, onClose }) {
     setStep(3)
   }
   const confirm = async () => {
+    const { errs, phoneCheck } = getStep1Errors()
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs)
+      setStep(1)
+      toast.error(errs.name || errs.phone || errs.reason || 'Please check patient details')
+      return
+    }
     setBusy(true)
     try {
-      const { data: res } = await createAppointment(data)
+      const payload = {
+        ...data,
+        name: data.name.trim(),
+        phone: phoneCheck.formatted,
+        reason: data.reason.trim()
+      }
+      const { data: res } = await createAppointment(payload)
       setAptId(res.apt_id)
       if (res.meet_link) {
         setMeetLink(res.meet_link)
@@ -62,7 +110,9 @@ export default function AppointmentModal({ open, onClose }) {
       setStep(4)
       toast.success('Appointment confirmed! 🎉')
       getAppointments().then(({ data: list }) => setAppointments(Array.isArray(list) ? list : [])).catch(() => {})
-    } catch { toast.error('Booking failed. Please try again.') }
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Booking failed. Please verify all required fields.')
+    }
     finally { setBusy(false) }
   }
 
@@ -95,8 +145,8 @@ export default function AppointmentModal({ open, onClose }) {
                   key={s}
                   onClick={() => {
                     if (s === 1) setStep(1)
-                    if (s === 2 && data.name.trim() && data.phone.trim()) setStep(2)
-                    if (s === 3 && data.name.trim() && data.phone.trim() && data.date && data.time_slot) setStep(3)
+                    if (s === 2 && Object.keys(getStep1Errors().errs).length === 0) setStep(2)
+                    if (s === 3 && Object.keys(getStep1Errors().errs).length === 0 && data.date && data.time_slot) setStep(3)
                   }}
                   className={`flex-1 h-[4px] rounded-full transition-all duration-300 cursor-pointer ${
                     s < step ? 'bg-sky-500' : s === step ? 'bg-sky-400 ring-2 ring-sky-300/40' : 'bg-sky-100 dark:bg-sky-900/40'
@@ -122,7 +172,7 @@ export default function AppointmentModal({ open, onClose }) {
               <button
                 type="button"
                 onClick={() => {
-                  if (data.name.trim() && data.phone.trim() && data.date && data.time_slot) setStep(3)
+                  if (Object.keys(getStep1Errors().errs).length === 0 && data.date && data.time_slot) setStep(3)
                   else next3()
                 }}
                 className={`transition-colors ${step === 3 ? 'text-sky-500' : 'text-gray-400 hover:text-sky-400'}`}
@@ -137,39 +187,59 @@ export default function AppointmentModal({ open, onClose }) {
         {step === 1 && (
           <>
             <div className="space-y-3 mb-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">
-                    Full Name *
-                  </label>
-                  <input
-                    value={data.name}
-                    onChange={set('name')}
-                    placeholder="Patient name"
-                    className={`${ic} ${errors.name ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}
-                  />
-                  {errors.name && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.name}</p>}
-                </div>
+              <div>
+                <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">
+                  Full Name *
+                </label>
+                <input
+                  value={data.name}
+                  onChange={set('name')}
+                  placeholder="Patient full name"
+                  className={`${ic} ${errors.name ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}
+                />
+                {errors.name && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.name}</p>}
+              </div>
 
-                <div>
-                  <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">
-                    Phone *
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] font-medium">
+                    Phone / Mobile Number *
                   </label>
+                  <span className="text-[9px] text-sky-600 dark:text-sky-400 font-semibold">
+                    {data.phone.length}/{activeRule.max} digits ({activeRule.iso})
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <select
+                    value={countryCode}
+                    onChange={handleCountryChange}
+                    aria-label="Country code"
+                    className="w-[122px] flex-shrink-0 bg-sky-50/50 dark:bg-white/5 border-[1.5px] border-sky-100 dark:border-white/10 rounded-xl px-2 py-2.5 text-gray-800 dark:text-gray-200 text-[0.78rem] font-semibold outline-none focus:border-sky-400 transition-all"
+                  >
+                    {COUNTRY_PHONE_RULES.map(r => (
+                      <option key={r.code} value={r.code}>
+                        {r.code} ({r.iso})
+                      </option>
+                    ))}
+                  </select>
                   <input
                     value={data.phone}
                     onChange={set('phone')}
-                    placeholder="+91-XXXXXXXXXX"
+                    placeholder={activeRule.example}
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={activeRule.max}
                     className={`${ic} ${errors.phone ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}
                   />
-                  {errors.phone && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.phone}</p>}
                 </div>
+                {errors.phone && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.phone}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">Age</label>
-                  <input value={data.age} onChange={set('age')} placeholder="Age" type="number" className={ic}/>
+                  <input value={data.age} onChange={set('age')} min={0} max={120} placeholder="Age" type="number" className={`${ic} ${errors.age ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}/>
+                  {errors.age && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.age}</p>}
                 </div>
 
                 <div>
@@ -182,8 +252,16 @@ export default function AppointmentModal({ open, onClose }) {
             </div>
 
             <div className="mb-4">
-              <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">Reason for Visit</label>
-              <textarea value={data.reason} onChange={set('reason')} rows={2} placeholder="Describe symptoms or medical concern…" className={`${ic} resize-none`}/>
+              <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">Reason for Visit *</label>
+              <textarea
+                value={data.reason}
+                onChange={set('reason')}
+                rows={2}
+                required
+                placeholder="Describe symptoms or medical concern…"
+                className={`${ic} resize-none ${errors.reason ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}
+              />
+              {errors.reason && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.reason}</p>}
             </div>
             
             <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-2 font-semibold">
@@ -326,7 +404,7 @@ export default function AppointmentModal({ open, onClose }) {
             <div className="bg-sky-50 dark:bg-white/5 border-[1.5px] border-sky-200 dark:border-sky-800 rounded-xl p-4 mb-4">
               {[
                 ['Patient', data.name],
-                ['Phone', data.phone],
+                ['Phone', `${countryCode} ${data.phone}`],
                 data.age ? ['Age', data.age + (data.gender ? ' · ' + data.gender : '')] : null,
                 ['Consultation', data.type === 'Video Call' ? '💻 Video Call (Google Meet)' : '🏥 In-Person Consultation'],
                 data.type === 'Video Call' ? ['Platform', 'Google Meet (Link created on booking)'] : null,

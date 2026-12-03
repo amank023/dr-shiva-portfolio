@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { logChat, createAppointment } from '../hooks/api'
 import { usePortfolioContent } from '../context/ContentContext'
+import { validateName, validateCountryPhone, validateReason } from '../utils/bookingValidation'
 
 const FLOW = {
   init:     { msg:`👋 Hello! I'm the assistant for *Dr. Shiva Singh*.\n\nHow can I help you today?`, quick:['📅 Book Appointment','ℹ️ About Dr. Singh','🏥 Services','📞 Contact Info','🕐 Consultation Hours','⭐ Leave a Review'] },
@@ -71,9 +72,39 @@ export default function WhatsAppBot() {
         }
         break
       }
-      case 'book_name':   setUd(u=>({...u,name:text}));   setState('book_phone');  addTyping(`Nice to meet you, *${text}*! 😊\n\nPlease share your *phone number*.`); break
-      case 'book_phone':  setUd(u=>({...u,phone:text}));  setState('book_reason'); addTyping(`Got it! 📱\n\nWhat is the *reason for your visit*?`); break
-      case 'book_reason': setUd(u=>({...u,reason:text})); setState('book_type');   addTyping(`Thank you!\n\nWould you prefer 🏥 *In-Person* or 💻 *Video Call*?`,['🏥 In-Person','💻 Video Call']); break
+      case 'book_name': {
+        const nameErr = validateName(text)
+        if (nameErr) {
+          addTyping(`⚠️ ${nameErr}. Please type the patient's *full name*:`)
+          break
+        }
+        setUd(u => ({ ...u, name: text.trim() }))
+        setState('book_phone')
+        addTyping(`Nice to meet you, *${text.trim()}*! 😊\n\nPlease share your *mobile number with country code* (e.g., \`+91 9889527343\`):`)
+        break
+      }
+      case 'book_phone': {
+        const phoneCheck = validateCountryPhone(text)
+        if (!phoneCheck.valid) {
+          addTyping(`⚠️ ${phoneCheck.error}.\n\nExample: \`+91 9889527343\`, \`+1 2025550123\`, or \`+971 501234567\`.`)
+          break
+        }
+        setUd(u => ({ ...u, phone: phoneCheck.formatted }))
+        setState('book_reason')
+        addTyping(`Got it (*${phoneCheck.formatted}*)! 📱\n\nWhat is the *reason for your visit*? (Required)`)
+        break
+      }
+      case 'book_reason': {
+        const reasonErr = validateReason(text)
+        if (reasonErr) {
+          addTyping(`⚠️ ${reasonErr}. Please describe your symptoms or reason for visit:`)
+          break
+        }
+        setUd(u => ({ ...u, reason: text.trim() }))
+        setState('book_type')
+        addTyping(`Thank you!\n\nWould you prefer 🏥 *In-Person* or 💻 *Video Call*?`, ['🏥 In-Person', '💻 Video Call'])
+        break
+      }
       case 'book_type': {
         const type = text.toLowerCase().includes('video') ? 'Video Call' : 'In-Person'
         setUd(u=>({...u,type})); setState('book_date')
