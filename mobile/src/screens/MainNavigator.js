@@ -12,13 +12,15 @@ import {
   Pressable,
   Image,
   BackHandler,
-  Dimensions
+  Dimensions,
+  TextInput,
+  ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { NavigationProvider } from '../context/NavigationContext';
-import { getAdminStats } from '../services/api';
+import { getAdminStats, adminLogin } from '../services/api';
 import {
   AnimatedScaleButton,
   VitalPulseDot,
@@ -91,6 +93,49 @@ export default function MainNavigator() {
   // Flag to automatically trigger appointment modal if user tapped quick action
   const [openNewAppointmentModal, setOpenNewAppointmentModal] = useState(false);
   const [menuResetSeq, setMenuResetSeq] = useState(0);
+
+  // Double-Authentication Logout Modal State (Step 1: Confirm, Step 2: Verify Admin Password)
+  const [logoutStep, setLogoutStep] = useState(0);
+  const [logoutPassword, setLogoutPassword] = useState('');
+  const [logoutShowPwd, setLogoutShowPwd] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [logoutVerifying, setLogoutVerifying] = useState(false);
+
+  const openLogoutAuth = useCallback(() => {
+    setLogoutPassword('');
+    setLogoutShowPwd(false);
+    setLogoutError('');
+    setLogoutVerifying(false);
+    setLogoutStep(1);
+  }, []);
+
+  const closeLogoutAuth = useCallback(() => {
+    if (logoutVerifying) return;
+    setLogoutStep(0);
+    setLogoutPassword('');
+    setLogoutShowPwd(false);
+    setLogoutError('');
+  }, [logoutVerifying]);
+
+  const handleConfirmLogoutVerify = useCallback(async () => {
+    const clean = (logoutPassword || '').trim();
+    if (!clean) {
+      setLogoutError('Please enter your admin password to verify logout.');
+      return;
+    }
+    setLogoutVerifying(true);
+    setLogoutError('');
+    try {
+      await adminLogin(clean);
+      setLogoutStep(0);
+      setLogoutPassword('');
+      await logout();
+    } catch (err) {
+      setLogoutError(err?.message || 'Incorrect password. Logout denied.');
+    } finally {
+      setLogoutVerifying(false);
+    }
+  }, [logoutPassword, logout]);
 
   // 1/2 Screen Width Hamburger Drawer State
   const [menuVisible, setMenuVisible] = useState(false);
@@ -396,7 +441,7 @@ export default function MainNavigator() {
               {/* Drawer Bottom Logout */}
               <View style={[styles.drawerFooter, { borderTopColor: theme.colors.cardBorder }]}>
                 <AnimatedScaleButton
-                  onPress={() => closeMenu(() => logout())}
+                  onPress={() => closeMenu(() => openLogoutAuth())}
                   style={[styles.drawerLogoutBtn, { borderColor: theme.colors.danger, backgroundColor: theme.colors.dangerLight }]}
                 >
                   <Text style={[styles.drawerLogoutText, { color: theme.colors.danger }]} numberOfLines={1}>
@@ -405,6 +450,123 @@ export default function MainNavigator() {
                 </AnimatedScaleButton>
               </View>
             </Animated.View>
+          </View>
+        </Modal>
+
+        {/* Double-Authentication Logout Modal */}
+        <Modal
+          visible={logoutStep > 0}
+          transparent
+          animationType="fade"
+          onRequestClose={closeLogoutAuth}
+        >
+          <View style={styles.authModalOverlay}>
+            <View style={[styles.authModalCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.cardBorder }]}>
+              <View style={styles.authBadgeRow}>
+                <View style={[styles.authStepPill, { backgroundColor: theme.colors.dangerLight }]}>
+                  <Text style={[styles.authStepPillText, { color: theme.colors.danger }]}>
+                    {logoutStep === 1 ? 'STEP 1 OF 2 · CONFIRMATION' : 'STEP 2 OF 2 · SECURITY CHECK'}
+                  </Text>
+                </View>
+              </View>
+
+              {logoutStep === 1 ? (
+                <>
+                  <Text style={[styles.authTitle, { color: theme.colors.text }]}>
+                    Confirm Logout
+                  </Text>
+                  <Text style={[styles.authDesc, { color: theme.colors.textSecondary }]}>
+                    Are you sure you want to log out of the Dr. Shiva Singh Admin Portal? Next step requires admin password verification.
+                  </Text>
+
+                  <View style={styles.authBtnRow}>
+                    <TouchableOpacity
+                      onPress={closeLogoutAuth}
+                      style={[styles.authSecondaryBtn, { borderColor: theme.colors.border }]}
+                    >
+                      <Text style={[styles.authSecondaryText, { color: theme.colors.textSecondary }]}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setLogoutStep(2)}
+                      style={[styles.authPrimaryBtn, { backgroundColor: theme.colors.danger }]}
+                    >
+                      <Text style={styles.authPrimaryText}>Continue →</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.authTitle, { color: theme.colors.text }]}>
+                    Verify Admin Password
+                  </Text>
+                  <Text style={[styles.authDesc, { color: theme.colors.textSecondary }]}>
+                    Enter your admin security password to complete double authentication and sign out.
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.authInputWrap,
+                      {
+                        backgroundColor: theme.colors.surfaceHighlight,
+                        borderColor: logoutError ? theme.colors.danger : theme.colors.border
+                      }
+                    ]}
+                  >
+                    <TextInput
+                      style={[styles.authInput, { color: theme.colors.text }]}
+                      placeholder="Enter admin password..."
+                      placeholderTextColor={theme.colors.textMuted}
+                      secureTextEntry={!logoutShowPwd}
+                      autoCapitalize="none"
+                      autoFocus
+                      value={logoutPassword}
+                      onChangeText={(t) => {
+                        setLogoutPassword(t);
+                        if (logoutError) setLogoutError('');
+                      }}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setLogoutShowPwd(s => !s)}
+                      style={styles.authEyeBtn}
+                    >
+                      <Text style={{ fontSize: 15 }}>{logoutShowPwd ? '🙈' : '👁️'}</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {logoutError ? (
+                    <Text style={[styles.authErrorText, { color: theme.colors.danger }]}>
+                      {logoutError}
+                    </Text>
+                  ) : null}
+
+                  <View style={styles.authBtnRow}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (!logoutVerifying) {
+                          setLogoutError('');
+                          setLogoutStep(1);
+                        }
+                      }}
+                      disabled={logoutVerifying}
+                      style={[styles.authSecondaryBtn, { borderColor: theme.colors.border }]}
+                    >
+                      <Text style={[styles.authSecondaryText, { color: theme.colors.textSecondary }]}>← Back</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={handleConfirmLogoutVerify}
+                      disabled={logoutVerifying}
+                      style={[styles.authPrimaryBtn, { backgroundColor: theme.colors.danger, opacity: logoutVerifying ? 0.7 : 1 }]}
+                    >
+                      {logoutVerifying ? (
+                        <ActivityIndicator color="#ffffff" size="small" />
+                      ) : (
+                        <Text style={styles.authPrimaryText}>Verify & Logout</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+            </View>
           </View>
         </Modal>
       </SafeAreaView>
@@ -547,6 +709,99 @@ const styles = StyleSheet.create({
   },
   drawerLogoutText: {
     fontSize: 12.5,
+    fontWeight: '800'
+  },
+  authModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(5, 10, 22, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20
+  },
+  authModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 12
+  },
+  authBadgeRow: {
+    flexDirection: 'row',
+    marginBottom: 10
+  },
+  authStepPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8
+  },
+  authStepPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6
+  },
+  authTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 6
+  },
+  authDesc: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 16
+  },
+  authInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    marginBottom: 8
+  },
+  authInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 14
+  },
+  authEyeBtn: {
+    padding: 6
+  },
+  authErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8
+  },
+  authBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8
+  },
+  authSecondaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  authSecondaryText: {
+    fontSize: 13.5,
+    fontWeight: '700'
+  },
+  authPrimaryBtn: {
+    flex: 1.4,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  authPrimaryText: {
+    color: '#ffffff',
+    fontSize: 13.5,
     fontWeight: '800'
   }
 });

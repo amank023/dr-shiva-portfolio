@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getAdminStats } from '../hooks/api'
+import { getAdminStats, adminLogin } from '../hooks/api'
 import { useTheme } from '../context/ThemeContext'
 import { usePortfolioContent } from '../context/ContentContext'
 import OverviewTab from './tabs/OverviewTab'
@@ -9,6 +9,7 @@ import MessagesTab from './tabs/MessagesTab'
 import ChatLogsTab from './tabs/ChatLogsTab'
 import ContentTab from './tabs/ContentTab'
 import SettingsTab from './tabs/SettingsTab'
+import toast from 'react-hot-toast'
 import {
   FileText,
   Bot,
@@ -25,7 +26,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
-  ChevronRight
+  ChevronRight,
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react'
 
 const TAB_LABELS = {
@@ -47,6 +51,54 @@ export default function AdminDashboard({ onLogout, onBackToSite }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [settingsResetKey, setSettingsResetKey] = useState(0)
 
+  // Double-Authentication Logout Modal State (Step 1: Confirm, Step 2: Verify Admin Password)
+  const [logoutStep, setLogoutStep] = useState(0)
+  const [logoutPassword, setLogoutPassword] = useState('')
+  const [logoutShowPwd, setLogoutShowPwd] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const [logoutVerifying, setLogoutVerifying] = useState(false)
+
+  const openLogoutAuth = () => {
+    setSidebarOpen(false)
+    setLogoutPassword('')
+    setLogoutShowPwd(false)
+    setLogoutError('')
+    setLogoutVerifying(false)
+    setLogoutStep(1)
+  }
+
+  const closeLogoutAuth = () => {
+    if (logoutVerifying) return
+    setLogoutStep(0)
+    setLogoutPassword('')
+    setLogoutShowPwd(false)
+    setLogoutError('')
+  }
+
+  const handleConfirmLogoutVerify = async (e) => {
+    e.preventDefault()
+    const clean = logoutPassword.trim()
+    if (!clean) {
+      setLogoutError('Please enter your admin password to verify logout.')
+      return
+    }
+    setLogoutVerifying(true)
+    setLogoutError('')
+    try {
+      await adminLogin(clean)
+      setLogoutStep(0)
+      setLogoutPassword('')
+      toast.success('Verified. Signed out securely.')
+      onLogout()
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Incorrect password. Logout denied.'
+      setLogoutError(msg)
+      toast.error(msg)
+    } finally {
+      setLogoutVerifying(false)
+    }
+  }
+
   const fetchStats = async () => {
     try {
       const { data } = await getAdminStats()
@@ -66,7 +118,10 @@ export default function AdminDashboard({ onLogout, onBackToSite }) {
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setSidebarOpen(false)
+      if (e.key === 'Escape') {
+        setSidebarOpen(false)
+        setLogoutStep(0)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -253,7 +308,7 @@ export default function AdminDashboard({ onLogout, onBackToSite }) {
         <div className="pt-3 mt-3 border-t border-sky-100 dark:border-white/10">
           <button
             type="button"
-            onClick={onLogout}
+            onClick={openLogoutAuth}
             title={sidebarCollapsed ? 'Logout' : undefined}
             className={`w-full flex items-center rounded-xl text-[13px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50/60 dark:bg-rose-950/20 hover:bg-rose-100/80 dark:hover:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/50 transition-all duration-200 ${
               sidebarCollapsed ? 'lg:justify-center lg:px-0 lg:py-2.5 gap-2.5 px-3 py-2.5' : 'gap-2.5 px-3 py-2.5'
@@ -352,6 +407,122 @@ export default function AdminDashboard({ onLogout, onBackToSite }) {
           )}
         </main>
       </div>
+
+      {/* Double-Authentication Logout Modal */}
+      {logoutStep > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={closeLogoutAuth}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-gray-900 border border-sky-100 dark:border-white/10 rounded-3xl p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <span className="px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                {logoutStep === 1 ? 'Step 1 of 2 · Confirmation' : 'Step 2 of 2 · Security Check'}
+              </span>
+              <button
+                type="button"
+                onClick={closeLogoutAuth}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                aria-label="Close logout modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {logoutStep === 1 ? (
+              <div>
+                <h3 className="font-display font-bold text-xl text-gray-900 dark:text-white mb-1.5">
+                  Confirm Logout
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-5">
+                  Are you sure you want to sign out of the Doctor Admin Dashboard? Next step requires admin password verification.
+                </p>
+
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={closeLogoutAuth}
+                    className="flex-1 py-2.5 rounded-xl border border-sky-200 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-sky-50 dark:hover:bg-white/5 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLogoutStep(2)}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-md shadow-rose-500/20 transition-colors"
+                  >
+                    Continue →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleConfirmLogoutVerify}>
+                <h3 className="font-display font-bold text-xl text-gray-900 dark:text-white mb-1.5">
+                  Verify Admin Password
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-4">
+                  Enter your admin security password to complete double authentication and sign out.
+                </p>
+
+                <div className="relative mb-2">
+                  <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type={logoutShowPwd ? 'text' : 'password'}
+                    autoFocus
+                    value={logoutPassword}
+                    onChange={(e) => {
+                      setLogoutPassword(e.target.value)
+                      if (logoutError) setLogoutError('')
+                    }}
+                    placeholder="Enter admin password…"
+                    className={`w-full bg-sky-50/60 dark:bg-white/5 border rounded-xl pl-10 pr-10 py-2.5 text-xs text-gray-800 dark:text-gray-100 outline-none transition-colors ${
+                      logoutError
+                        ? 'border-rose-500 focus:border-rose-500'
+                        : 'border-sky-200 dark:border-white/10 focus:border-sky-500'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLogoutShowPwd((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                    title={logoutShowPwd ? 'Hide password' : 'Show password'}
+                  >
+                    {logoutShowPwd ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+
+                {logoutError && (
+                  <p className="text-[11px] font-medium text-rose-500 mb-3">{logoutError}</p>
+                )}
+
+                <div className="flex gap-2.5 mt-4">
+                  <button
+                    type="button"
+                    disabled={logoutVerifying}
+                    onClick={() => {
+                      setLogoutError('')
+                      setLogoutStep(1)
+                    }}
+                    className="flex-1 py-2.5 rounded-xl border border-sky-200 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-sky-50 dark:hover:bg-white/5 transition-colors disabled:opacity-60"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={logoutVerifying}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-md shadow-rose-500/20 transition-colors disabled:opacity-60"
+                  >
+                    {logoutVerifying ? 'Verifying…' : 'Verify & Logout'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
