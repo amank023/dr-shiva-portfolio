@@ -33,6 +33,8 @@ db.defaults({
   reviews: [],
   messages: [],
   chat_logs: [],
+  activity_logs: [],
+  activity_settings: { retention: '30d', cleared_at: null, seeded: false },
   content: defaultContent,
   admin_settings: { password: process.env.ADMIN_PASSWORD || 'admin123' }
 }).write();
@@ -43,6 +45,12 @@ if (!db.get('content').value()) {
 }
 if (!db.get('admin_settings').value()) {
   db.set('admin_settings', { password: process.env.ADMIN_PASSWORD || 'admin123' }).write();
+}
+if (!Array.isArray(db.get('activity_logs').value())) {
+  db.set('activity_logs', []).write();
+}
+if (!db.get('activity_settings').value()) {
+  db.set('activity_settings', { retention: '30d', cleared_at: null, seeded: false }).write();
 }
 
 // Seed reviews if empty or invalid

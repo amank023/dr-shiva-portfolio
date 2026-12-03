@@ -9,6 +9,7 @@ import MessagesTab from './tabs/MessagesTab'
 import ChatLogsTab from './tabs/ChatLogsTab'
 import ContentTab from './tabs/ContentTab'
 import SettingsTab from './tabs/SettingsTab'
+import ActivityTab from './tabs/ActivityTab'
 import toast from 'react-hot-toast'
 import {
   FileText,
@@ -39,7 +40,8 @@ const TAB_LABELS = {
   appointments: 'Visits',
   messages: 'Inbox',
   reviews: 'Reviews',
-  settings: 'Settings'
+  settings: 'Settings',
+  activity: 'Activity'
 }
 
 export default function AdminDashboard({ onLogout, onBackToSite }) {
@@ -404,6 +406,9 @@ export default function AdminDashboard({ onLogout, onBackToSite }) {
           )}
           {tab === 'settings' && (
             <SettingsTab key={settingsResetKey} stats={stats} />
+          )}
+          {tab === 'activity' && (
+            <ActivityTab />
           )}
         </main>
       </div>

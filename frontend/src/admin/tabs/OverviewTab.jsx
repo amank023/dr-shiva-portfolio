@@ -1,4 +1,4 @@
-import { Calendar, Star, Mail, MessageSquare, Clock, CheckCircle2, ChevronRight, AlertCircle } from 'lucide-react'
+import { Activity, Calendar, Star, Mail, MessageSquare, Clock, CheckCircle2, ChevronRight, AlertCircle } from 'lucide-react'
 
 export default function OverviewTab({ stats, onNavigateTab }) {
   const counts = stats?.counts || {
@@ -133,6 +133,58 @@ export default function OverviewTab({ stats, onNavigateTab }) {
             <span className="text-emerald-500 font-medium group-hover:translate-x-0.5 transition-transform flex items-center text-[10px]">Inspect →</span>
           </div>
         </div>
+      </div>
+
+      {/* Recent Activity Summary Strip */}
+      <div className="bg-white dark:bg-gray-900 border border-sky-100 dark:border-white/10 rounded-2xl p-5 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-900/30 text-sky-500 flex items-center justify-center">
+              <Activity size={16} />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-base text-gray-900 dark:text-white">Recent Activity</h2>
+              <p className="text-gray-400 text-[11px]">
+                Latest clinical & admin events (auto-delete: {stats?.activityRetention === '1d' ? '1 Day' : stats?.activityRetention === '7d' ? '1 Week' : '1 Month'})
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigateTab('activity')}
+            className="text-xs font-semibold text-sky-500 hover:text-sky-600 flex items-center gap-1 transition-colors self-start sm:self-auto"
+          >
+            Activity History <ChevronRight size={14} />
+          </button>
+        </div>
+
+        {recent.activities && recent.activities.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {recent.activities.slice(0, 6).map((act, idx) => (
+              <button
+                key={act.id || idx}
+                type="button"
+                onClick={() => onNavigateTab('activity')}
+                className="text-left p-3 rounded-xl bg-sky-50/50 dark:bg-white/5 border border-sky-100 dark:border-white/5 hover:border-sky-300 dark:hover:border-sky-700 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <span className="font-semibold text-xs text-gray-800 dark:text-gray-200 truncate">
+                    {act.title}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase text-sky-600 dark:text-sky-400 shrink-0">
+                    {act.category}
+                  </span>
+                </div>
+                {act.detail && (
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">{act.detail}</p>
+                )}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-6 text-gray-400 text-xs">
+            No recent activity stored. Open Activity History to manage retention rules.
+          </div>
+        )}
       </div>
 
       {/* Recent Appointments Section */}

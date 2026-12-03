@@ -26,6 +26,7 @@ const chatlogsRoute     = require('./routes/chatlogs');
 const contentRoute      = require('./routes/content');
 const authRoute         = require('./routes/auth');
 const statsRoute        = require('./routes/stats');
+const activityRoute     = require('./routes/activity');
 
 // Mount both prefixed (/api/...) and direct (/...) paths + aliases so no client request ever 404s
 app.use(['/api/appointments', '/appointments', '/api/appointment', '/appointment'], appointmentsRoute);
@@ -42,6 +43,7 @@ app.use([
 app.use(['/api/content', '/content'], contentRoute);
 app.use(['/api/auth', '/auth', '/api/login', '/login'], authRoute);
 app.use(['/api/stats', '/stats', '/api/admin/stats', '/admin/stats'], statsRoute);
+app.use(['/api/activity', '/activity', '/api/activities', '/activities'], activityRoute);
 
 const { isFirebaseConfigured } = require('./db/firebase');
 

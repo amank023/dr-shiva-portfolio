@@ -40,6 +40,13 @@ router.post(['/login', '/'], async (req, res) => {
     console.log(`[AUTH] Login attempt: "${input}" -> Match: ${isMatch}`);
 
     if (isMatch) {
+      dataService.logActivity({
+        category: 'security',
+        action: 'login',
+        title: 'Admin Login Verified',
+        detail: 'Authenticated access to Doctor Admin portal',
+        actor: 'admin'
+      }).catch(() => {});
       res.json({ success: true, token: ADMIN_TOKEN, message: 'Authenticated successfully' });
     } else {
       res.status(401).json({ error: 'Incorrect password. Please try again.' });

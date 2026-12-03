@@ -7,7 +7,8 @@ import {
   RefreshControl,
   Linking,
   ActivityIndicator,
-  Alert
+  Alert,
+  TouchableOpacity
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { getAdminStats } from '../services/api';
@@ -64,6 +65,32 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
   };
 
   const recentActivity = useMemo(() => {
+    const categoryUi = {
+      visit: { tab: 'appointments', icon: '📅' },
+      inbox: { tab: 'messages', icon: '✉️' },
+      message: { tab: 'messages', icon: '✉️' },
+      review: { tab: 'reviews', icon: '⭐' },
+      bot: { tab: 'chatlogs', icon: '🤖' },
+      cms: { tab: 'content', icon: '📝' },
+      security: { tab: 'settings', icon: '🔐' },
+      system: { tab: 'activity', icon: '⚙️' }
+    };
+
+    if (Array.isArray(stats?.recent?.activities)) {
+      return stats.recent.activities.slice(0, 6).map((act, idx) => {
+        const ui = categoryUi[act.category] || categoryUi.system;
+        return {
+          id: `act-${act.id || idx}`,
+          kind: 'activity',
+          tab: ui.tab,
+          icon: ui.icon,
+          title: act.title || 'System Activity',
+          detail: act.detail || (act.actor ? `via ${act.actor.replace(/_/g, ' ')}` : 'Logged event'),
+          timestamp: new Date(act.created_at || 0).getTime() || 0
+        };
+      });
+    }
+
     const items = [];
 
     (stats?.recent?.appointments || []).forEach((apt, idx) => {
@@ -286,9 +313,20 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
         </View>
 
         {/* Unified Recent Activity Section (Only bottom section shown after Practice Metrics) */}
-        <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
-          RECENT ACTIVITY
-        </Text>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginBottom: 0 }]}>
+            RECENT ACTIVITY
+          </Text>
+          <TouchableOpacity
+            onPress={() => onNavigateTab('activity')}
+            activeOpacity={0.75}
+            hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
+          >
+            <Text style={[styles.viewAllLink, { color: theme.colors.primary }]}>
+              View All →
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {loading ? (
           <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 20 }} />
@@ -332,8 +370,10 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
                         ) : (
                           <Text style={[styles.activityChevron, { color: theme.colors.textMuted }]}>›</Text>
                         )
-                      ) : (
+                      ) : act.kind === 'review' ? (
                         <Text style={styles.ratingTag}>{act.rating}★</Text>
+                      ) : (
+                        <Text style={[styles.activityChevron, { color: theme.colors.textMuted }]}>›</Text>
                       )}
                     </AnimatedScaleButton>
                     {!isLast && (
@@ -551,5 +591,15 @@ const styles = StyleSheet.create({
   activityChevron: {
     fontSize: 18,
     fontWeight: '600'
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10
+  },
+  viewAllLink: {
+    fontSize: 12,
+    fontWeight: '700'
   }
 });

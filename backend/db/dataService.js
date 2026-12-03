@@ -63,8 +63,21 @@ const memoryCache = {
   messages:     { data: null, exp: 0 },
   chatLogs:     { data: null, exp: 0 },
   content:      { data: null, exp: 0 },
+  activity:     { data: null, exp: 0 },
   stats:        { data: null, exp: 0 }
 };
+
+const RETENTION_WINDOWS = {
+  '1d':  24 * 60 * 60 * 1000,
+  '7d':  7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000
+};
+const MAX_ACTIVITY_AGE_MS = RETENTION_WINDOWS['30d'];
+
+function getRetentionWindowMs(retention = '30d') {
+  const win = RETENTION_WINDOWS[retention] || MAX_ACTIVITY_AGE_MS;
+  return Math.min(win, MAX_ACTIVITY_AGE_MS);
+}
 
 function getFromCache(key) {
   const item = memoryCache[key];
@@ -734,6 +747,316 @@ async function updateAdminPassword(newPassword) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// ACTIVITY LOGS & RETENTION (Capped at 1 Month Max)
+// ─────────────────────────────────────────────────────────────
+async function getActivitySettings() {
+  return runWithFallback(
+    async () => {
+      const fs = getFirestore();
+      const snap = await fs.collection('settings').doc('activity').get();
+      if (!snap.exists) {
+        const local = db.get('activity_settings').value() || { retention: '30d', cleared_at: null, seeded: false };
+        await fs.collection('settings').doc('activity').set(local);
+        return local;
+      }
+      const data = snap.data() || {};
+      return {
+        retention: RETENTION_WINDOWS[data.retention] ? data.retention : '30d',
+        cleared_at: data.cleared_at || null,
+        seeded: !!data.seeded
+      };
+    },
+    async () => {
+      const s = db.get('activity_settings').value() || {};
+      return {
+        retention: RETENTION_WINDOWS[s.retention] ? s.retention : '30d',
+        cleared_at: s.cleared_at || null,
+        seeded: !!s.seeded
+      };
+    },
+    'getActivitySettings'
+  );
+}
+
+async function saveActivitySettings(nextSettings) {
+  const clean = {
+    retention: RETENTION_WINDOWS[nextSettings.retention] ? nextSettings.retention : '30d',
+    cleared_at: nextSettings.cleared_at || null,
+    seeded: !!nextSettings.seeded
+  };
+  return runWithFallback(
+    async () => {
+      const fs = getFirestore();
+      await fs.collection('settings').doc('activity').set(clean, { merge: true });
+      try { db.set('activity_settings', clean).write(); } catch (_) {}
+      return clean;
+    },
+    async () => {
+      db.set('activity_settings', clean).write();
+      return clean;
+    },
+    'saveActivitySettings'
+  );
+}
+
+async function pruneAndSortActivities(retentionKey) {
+  const windowMs = getRetentionWindowMs(retentionKey);
+  const cutoffMs = Date.now() - windowMs;
+  const isFresh = (entry) => {
+    const ts = new Date(entry?.created_at || 0).getTime();
+    return !isNaN(ts) && ts >= cutoffMs;
+  };
+
+  return runWithFallback(
+    async () => {
+      const fs = getFirestore();
+      const snap = await fs.collection('activity_logs').get();
+      const kept = [];
+      const expiredRefs = [];
+      snap.docs.forEach(d => {
+        const row = d.data();
+        if (isFresh(row)) kept.push(row);
+        else expiredRefs.push(d.ref);
+      });
+      if (expiredRefs.length > 0) {
+        const batch = fs.batch();
+        expiredRefs.forEach(ref => batch.delete(ref));
+        await batch.commit();
+      }
+      try {
+        const localRows = db.get('activity_logs').value() || [];
+        db.set('activity_logs', localRows.filter(isFresh)).write();
+      } catch (_) {}
+      return kept.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    },
+    async () => {
+      const localRows = db.get('activity_logs').value() || [];
+      const kept = localRows.filter(isFresh);
+      if (kept.length !== localRows.length) {
+        db.set('activity_logs', kept).write();
+      }
+      return kept.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    },
+    'pruneAndSortActivities'
+  );
+}
+
+async function logActivity({ category = 'system', action = 'event', title = '', detail = '', actor = 'admin', created_at = null }) {
+  invalidateCache('activity');
+  try {
+    const settings = await getActivitySettings();
+    const recordDate = created_at || new Date().toISOString();
+    const windowMs = getRetentionWindowMs(settings.retention);
+    if (Date.now() - new Date(recordDate).getTime() > windowMs) {
+      return null;
+    }
+
+    return await runWithFallback(
+      async () => {
+        const fs = getFirestore();
+        const id = await getNextFirestoreId('activity_logs');
+        const record = { id, category, action, title, detail, actor, created_at: recordDate };
+        await fs.collection('activity_logs').doc(`act_${id}`).set(record);
+        try {
+          const rows = db.get('activity_logs').value() || [];
+          const cutoffMs = Date.now() - windowMs;
+          const pruned = rows.filter(r => new Date(r.created_at || 0).getTime() >= cutoffMs);
+          db.set('activity_logs', [record, ...pruned]).write();
+        } catch (_) {}
+        return record;
+      },
+      async () => {
+        const id = nextId('activity_logs');
+        const record = { id, category, action, title, detail, actor, created_at: recordDate };
+        const rows = db.get('activity_logs').value() || [];
+        const cutoffMs = Date.now() - windowMs;
+        const pruned = rows.filter(r => new Date(r.created_at || 0).getTime() >= cutoffMs);
+        db.set('activity_logs', [record, ...pruned]).write();
+        return record;
+      },
+      'logActivity'
+    );
+  } catch (err) {
+    console.warn('⚠️ [Activity] Failed to record activity:', err.message);
+    return null;
+  }
+}
+
+async function seedInitialActivitiesOnce(settings) {
+  if (settings.seeded || settings.cleared_at) return;
+  const maxCutoff = Date.now() - MAX_ACTIVITY_AGE_MS;
+  const seeds = [];
+
+  try {
+    const [apts, msgs, revs, logs] = await Promise.all([
+      getAppointments().catch(() => []),
+      getMessages().catch(() => []),
+      getReviews().catch(() => []),
+      getChatLogs().catch(() => [])
+    ]);
+
+    (apts || []).forEach(a => {
+      const ts = a.created_at || new Date().toISOString();
+      if (new Date(ts).getTime() >= maxCutoff) {
+        seeds.push({
+          category: 'visit',
+          action: 'created',
+          title: `Visit Booked · ${a.name || 'Patient'}`,
+          detail: `${a.date || ''} ${a.time_slot || ''} · ${a.type || 'In-Person'}`,
+          actor: a.source || 'website',
+          created_at: ts
+        });
+      }
+    });
+
+    (msgs || []).forEach(m => {
+      const ts = m.created_at || new Date().toISOString();
+      if (new Date(ts).getTime() >= maxCutoff) {
+        seeds.push({
+          category: 'inbox',
+          action: 'received',
+          title: `Inbox Inquiry · ${m.name || 'Sender'}`,
+          detail: m.subject || (m.message || '').slice(0, 70),
+          actor: 'website',
+          created_at: ts
+        });
+      }
+    });
+
+    (revs || []).forEach(r => {
+      const ts = r.created_at || new Date().toISOString();
+      if (new Date(ts).getTime() >= maxCutoff) {
+        seeds.push({
+          category: 'review',
+          action: 'submitted',
+          title: `Patient Review · ${r.name || 'Patient'}`,
+          detail: `${r.rating || 5}★ · ${(r.text || '').slice(0, 70)}`,
+          actor: 'patient',
+          created_at: ts
+        });
+      }
+    });
+
+    (logs || []).forEach(l => {
+      const ts = l.created_at || new Date().toISOString();
+      if (new Date(ts).getTime() >= maxCutoff) {
+        seeds.push({
+          category: 'bot',
+          action: 'chat',
+          title: '24/7 Bot Interaction',
+          detail: `${l.state ? `[${l.state}] ` : ''}${(l.message || '').slice(0, 70)}`,
+          actor: 'chatbot',
+          created_at: ts
+        });
+      }
+    });
+  } catch (_) {}
+
+  await saveActivitySettings({ ...settings, seeded: true });
+
+  const sortedSeeds = seeds
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, 100);
+
+  if (sortedSeeds.length > 0) {
+    await runWithFallback(
+      async () => {
+        const fs = getFirestore();
+        let next = await getNextFirestoreId('activity_logs');
+        const batch = fs.batch();
+        const inserted = [];
+        sortedSeeds.forEach(s => {
+          const id = next++;
+          const row = { id, ...s };
+          inserted.push(row);
+          batch.set(fs.collection('activity_logs').doc(`act_${id}`), row);
+        });
+        await batch.commit();
+        try { db.set('activity_logs', inserted).write(); } catch (_) {}
+      },
+      async () => {
+        const inserted = sortedSeeds.map(s => ({ id: nextId('activity_logs'), ...s }));
+        db.set('activity_logs', inserted).write();
+      },
+      'seedInitialActivitiesOnce'
+    );
+  }
+}
+
+async function getActivities() {
+  const cached = getFromCache('activity');
+  if (cached) return cached;
+
+  const settings = await getActivitySettings();
+  await seedInitialActivitiesOnce(settings);
+  const activities = await pruneAndSortActivities(settings.retention);
+
+  const result = {
+    activities,
+    retention: settings.retention,
+    maxDays: 30,
+    count: activities.length,
+    clearedAt: settings.cleared_at || null
+  };
+  setToCache('activity', result, 8000);
+  return result;
+}
+
+async function updateActivityRetention(retention) {
+  const validRetention = RETENTION_WINDOWS[retention] ? retention : '30d';
+  invalidateCache('activity');
+  invalidateCache('stats');
+  const current = await getActivitySettings();
+  await saveActivitySettings({ ...current, retention: validRetention });
+  const activities = await pruneAndSortActivities(validRetention);
+  return {
+    retention: validRetention,
+    maxDays: 30,
+    activities,
+    count: activities.length
+  };
+}
+
+async function clearActivities() {
+  invalidateCache('activity');
+  invalidateCache('stats');
+  const current = await getActivitySettings();
+  const clearedAt = new Date().toISOString();
+
+  await runWithFallback(
+    async () => {
+      const fs = getFirestore();
+      const snap = await fs.collection('activity_logs').get();
+      if (!snap.empty) {
+        const batch = fs.batch();
+        snap.docs.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
+      try { db.set('activity_logs', []).write(); } catch (_) {}
+    },
+    async () => {
+      db.set('activity_logs', []).write();
+    },
+    'clearActivities'
+  );
+
+  await saveActivitySettings({
+    retention: current.retention || '30d',
+    cleared_at: clearedAt,
+    seeded: true
+  });
+
+  return {
+    cleared: true,
+    retention: current.retention || '30d',
+    maxDays: 30,
+    activities: [],
+    count: 0,
+    clearedAt
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
 // DASHBOARD STATS (Optimized with request coalescing & memory caching)
 // ─────────────────────────────────────────────────────────────
 let inFlightStatsPromise = null;
@@ -768,6 +1091,8 @@ async function getStats() {
         chatLogs     = db.get('chat_logs').value() || [];
       }
 
+      const activityData = await getActivities().catch(() => ({ activities: [], retention: '30d' }));
+
       const safeApts = Array.isArray(appointments) ? appointments : [];
       const safeRevs = Array.isArray(reviews) ? reviews : [];
       const safeMsgs = Array.isArray(messages) ? messages : [];
@@ -800,8 +1125,10 @@ async function getStats() {
         recent: {
           appointments: safeApts.slice(0, 5),
           messages: safeMsgs.slice(0, 5),
-          reviews: safeRevs.slice(0, 5)
-        }
+          reviews: safeRevs.slice(0, 5),
+          activities: (activityData.activities || []).slice(0, 6)
+        },
+        activityRetention: activityData.retention || '30d'
       };
 
       setToCache('stats', statsResult, 60000);
@@ -814,36 +1141,154 @@ async function getStats() {
   return inFlightStatsPromise;
 }
 
+function withActivity(fn, buildEvent) {
+  return async (...args) => {
+    const res = await fn(...args);
+    try {
+      if (res !== null && res !== false) {
+        const evt = buildEvent(res, args);
+        if (evt) await logActivity(evt);
+      }
+    } catch (_) {}
+    return res;
+  };
+}
+
 module.exports = {
   isFirebaseConfigured,
   // Appointments
   getAppointments,
-  createAppointment,
-  updateAppointment,
-  deleteAppointment,
+  createAppointment: withActivity(createAppointment, (rec) => ({
+    category: 'visit',
+    action: 'created',
+    title: `Visit Booked · ${rec.name || 'Patient'}`,
+    detail: `${rec.date || ''} ${rec.time_slot || ''} · ${rec.type || 'In-Person'}`,
+    actor: rec.source || 'website'
+  })),
+  updateAppointment: withActivity(updateAppointment, (rec, [id, updates]) => ({
+    category: 'visit',
+    action: updates?.status ? `status_${updates.status}` : 'updated',
+    title: `Visit Updated · ${rec.name || `#${id}`}`,
+    detail: updates?.status
+      ? `Status marked as ${updates.status}`
+      : (updates?.meet_link !== undefined ? 'Updated Google Meet link' : 'Appointment updated'),
+    actor: 'admin'
+  })),
+  deleteAppointment: withActivity(deleteAppointment, (_, [id]) => ({
+    category: 'visit',
+    action: 'deleted',
+    title: 'Visit Deleted',
+    detail: `Removed appointment #${id}`,
+    actor: 'admin'
+  })),
   // Reviews
   getReviews,
-  createReview,
-  updateReview,
-  deleteReview,
-  resetReviews,
+  createReview: withActivity(createReview, (rec) => ({
+    category: 'review',
+    action: 'submitted',
+    title: `Review Added · ${rec.name || 'Patient'}`,
+    detail: `${rec.rating || 5}★ · ${(rec.text || '').slice(0, 70)}`,
+    actor: 'patient'
+  })),
+  updateReview: withActivity(updateReview, (rec, [id, updates]) => ({
+    category: 'review',
+    action: 'updated',
+    title: `Review Updated · ${rec.name || `#${id}`}`,
+    detail: updates?.verified !== undefined
+      ? (updates.verified ? 'Marked Verified' : 'Hidden from Website')
+      : 'Edited testimonial',
+    actor: 'admin'
+  })),
+  deleteReview: withActivity(deleteReview, (_, [id]) => ({
+    category: 'review',
+    action: 'deleted',
+    title: 'Review Deleted',
+    detail: `Removed review #${id}`,
+    actor: 'admin'
+  })),
+  resetReviews: withActivity(resetReviews, () => ({
+    category: 'review',
+    action: 'reset',
+    title: 'Reviews Restored',
+    detail: 'Patient testimonials reset to defaults',
+    actor: 'admin'
+  })),
   // Messages
   getMessages,
-  createMessage,
-  updateMessage,
-  deleteMessage,
+  createMessage: withActivity(createMessage, (rec) => ({
+    category: 'inbox',
+    action: 'received',
+    title: `Inbox Inquiry · ${rec.name || 'Sender'}`,
+    detail: rec.subject || (rec.message || '').slice(0, 70),
+    actor: 'website'
+  })),
+  updateMessage: withActivity(updateMessage, (rec, [id, updates]) => ({
+    category: 'inbox',
+    action: 'updated',
+    title: `Inbox Updated · ${rec.name || `#${id}`}`,
+    detail: updates?.read !== undefined ? (updates.read ? 'Marked as Read' : 'Marked as Unread') : 'Updated inquiry',
+    actor: 'admin'
+  })),
+  deleteMessage: withActivity(deleteMessage, (_, [id]) => ({
+    category: 'inbox',
+    action: 'deleted',
+    title: 'Inbox Message Deleted',
+    detail: `Removed inquiry #${id}`,
+    actor: 'admin'
+  })),
   // Chat Logs
   getChatLogs,
-  createChatLog,
-  deleteChatLog,
-  clearChatLogs,
+  createChatLog: withActivity(createChatLog, (rec) => ({
+    category: 'bot',
+    action: 'chat',
+    title: '24/7 Bot Interaction',
+    detail: `${rec.state ? `[${rec.state}] ` : ''}${(rec.message || '').slice(0, 70)}`,
+    actor: 'chatbot'
+  })),
+  deleteChatLog: withActivity(deleteChatLog, (_, [id]) => ({
+    category: 'bot',
+    action: 'deleted',
+    title: 'Bot Log Deleted',
+    detail: `Removed bot transcript #${id}`,
+    actor: 'admin'
+  })),
+  clearChatLogs: withActivity(clearChatLogs, () => ({
+    category: 'bot',
+    action: 'cleared',
+    title: 'Bot Logs Cleared',
+    detail: 'All 24/7 assistant logs cleared',
+    actor: 'admin'
+  })),
   // Content
   getContent,
-  updateContent,
-  resetContent,
+  updateContent: withActivity(updateContent, () => ({
+    category: 'cms',
+    action: 'updated',
+    title: 'Website CMS Updated',
+    detail: 'Doctor profile, clinic, or portfolio content saved',
+    actor: 'admin'
+  })),
+  resetContent: withActivity(resetContent, () => ({
+    category: 'cms',
+    action: 'reset',
+    title: 'Website CMS Restored',
+    detail: 'Site content reset to clinic defaults',
+    actor: 'admin'
+  })),
   // Auth
   getAdminPassword,
-  updateAdminPassword,
+  updateAdminPassword: withActivity(updateAdminPassword, () => ({
+    category: 'security',
+    action: 'password_changed',
+    title: 'Admin Password Changed',
+    detail: 'Master portal security password updated',
+    actor: 'admin'
+  })),
+  // Activity
+  getActivities,
+  logActivity,
+  updateActivityRetention,
+  clearActivities,
   // Stats
   getStats
 };

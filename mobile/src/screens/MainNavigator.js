@@ -35,6 +35,7 @@ import ReviewsScreen from './ReviewsScreen';
 import ChatLogsScreen from './ChatLogsScreen';
 import ContentScreen from './ContentScreen';
 import SettingsScreen from './SettingsScreen';
+import ActivityScreen from './ActivityScreen';
 
 const doctorAvatar = require('../../assets/doctor.jpg');
 const HALF_SCREEN_OFFSET = Math.ceil(Dimensions.get('window').width * 0.55);
@@ -359,6 +360,7 @@ export default function MainNavigator() {
           {activeTab === 'chatlogs' && <ChatLogsScreen />}
           {activeTab === 'content' && <ContentScreen resetKey={menuResetSeq} />}
           {activeTab === 'settings' && <SettingsScreen resetKey={menuResetSeq} />}
+          {activeTab === 'activity' && <ActivityScreen onNavigateTab={handleNavigateTab} />}
         </Animated.View>
 
         {/* Half-Screen (1/2) Right-Side Hamburger Drawer */}

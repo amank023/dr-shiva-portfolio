@@ -144,5 +144,8 @@ export const adminLogin = async (password) => {
 export const adminVerify        = (token)    => api.post('/auth/verify', { token })
 export const adminChangePassword= (data)     => api.post('/auth/change-password', data)
 export const getAdminStats      = ()         => api.get('/stats')
+export const getActivities      = ()         => api.get('/activity')
+export const updateActivityRetention = (retention) => api.patch('/activity/retention', { retention })
+export const clearActivityHistory    = ()         => api.delete('/activity')
 
 export default api

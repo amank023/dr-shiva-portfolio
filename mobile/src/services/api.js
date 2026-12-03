@@ -279,3 +279,21 @@ export const updateContent = async (data) => {
 export const resetContent = async () => {
   return request('/content/reset', { method: 'POST' });
 };
+
+// ─────────────────────────────────────────────────────────────
+// ACTIVITY HISTORY & RETENTION (MAX 1 MONTH / 30 DAYS)
+// ─────────────────────────────────────────────────────────────
+export const getActivities = async () => {
+  return request('/activity', { method: 'GET' });
+};
+
+export const updateActivityRetention = async (retention) => {
+  return request('/activity/retention', {
+    method: 'PATCH',
+    body: JSON.stringify({ retention })
+  });
+};
+
+export const clearActivityHistory = async () => {
+  return request('/activity', { method: 'DELETE' });
+};
