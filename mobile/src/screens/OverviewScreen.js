@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
   RefreshControl,
-  TouchableOpacity,
   Linking,
   ActivityIndicator,
   Alert
@@ -64,19 +63,53 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
     totalChatLogs: 0
   };
 
-  const recentApts = stats?.recent?.appointments || [];
-  const recentMsgs = stats?.recent?.messages || [];
-  const recentReviews = stats?.recent?.reviews || [];
+  const recentActivity = useMemo(() => {
+    const items = [];
 
-  const getInitials = (name) => {
-    if (!name) return 'P';
-    return name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map(part => part[0].toUpperCase())
-      .join('');
-  };
+    (stats?.recent?.appointments || []).forEach((apt, idx) => {
+      const ts = new Date(apt.created_at || apt.date || 0).getTime() || 0;
+      items.push({
+        id: `apt-${apt.id || apt.apt_id || idx}`,
+        kind: 'appointment',
+        tab: 'appointments',
+        icon: '📅',
+        title: `Visit · ${apt.name || apt.patientName || 'Patient'}`,
+        detail: `${apt.date || 'Scheduled'} · ${apt.time_slot || apt.time || 'OPD'}${apt.type ? ` · ${apt.type}` : ''}`,
+        status: apt.status || 'pending',
+        timestamp: ts
+      });
+    });
+
+    (stats?.recent?.messages || []).forEach((msg, idx) => {
+      const ts = new Date(msg.created_at || 0).getTime() || 0;
+      items.push({
+        id: `msg-${msg.id || idx}`,
+        kind: 'message',
+        tab: 'messages',
+        icon: '✉️',
+        title: `Inbox · ${msg.name || 'Sender'}`,
+        detail: msg.subject || msg.message || 'Consultation inquiry',
+        unread: !msg.read,
+        timestamp: ts
+      });
+    });
+
+    (stats?.recent?.reviews || []).forEach((rev, idx) => {
+      const ts = new Date(rev.created_at || 0).getTime() || 0;
+      items.push({
+        id: `rev-${rev.id || idx}`,
+        kind: 'review',
+        tab: 'reviews',
+        icon: '⭐',
+        title: `Review · ${rev.name || 'Patient'}`,
+        detail: rev.text || rev.comment || 'Verified feedback',
+        rating: Math.max(1, Math.min(5, Math.round(Number(rev.rating) || 5))),
+        timestamp: ts
+      });
+    });
+
+    return items.sort((a, b) => b.timestamp - a.timestamp).slice(0, 6);
+  }, [stats]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -252,191 +285,65 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
           />
         </View>
 
-        {/* Recent Appointments Section */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginBottom: 0 }]}>
-            RECENT CONSULTATIONS
-          </Text>
-          <TouchableOpacity onPress={() => onNavigateTab('appointments')}>
-            <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
-              View All ({counts.totalAppointments}) →
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {/* Unified Recent Activity Section (Only bottom section shown after Practice Metrics) */}
+        <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
+          RECENT ACTIVITY
+        </Text>
 
         {loading ? (
           <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 20 }} />
-        ) : recentApts.length === 0 ? (
+        ) : recentActivity.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
-            <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No recent consultations booked yet.</Text>
+            <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No recent activity yet.</Text>
           </View>
         ) : (
-          recentApts.map((apt, idx) => (
-            <FadeInSlideCard key={apt.id || apt.apt_id || idx} index={idx + 3}>
-              <AnimatedScaleButton
-                scaleTo={0.98}
-                style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}
-                onPress={() => onNavigateTab('appointments')}
-              >
-                <View style={styles.itemTop}>
-                  <View style={styles.patientRowLeft}>
-                    <View style={[styles.initialsAvatar, { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary }]}>
-                      <Text style={[styles.initialsText, { color: theme.colors.primary }]}>
-                        {getInitials(apt.name || apt.patientName)}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.itemName, { color: theme.colors.text }]} numberOfLines={1}>
-                        {apt.name || apt.patientName}
-                      </Text>
-                      <Text style={[styles.itemMeta, { color: theme.colors.textMuted }]} numberOfLines={1}>
-                        {apt.phone} {apt.age ? `· ${apt.age} yrs` : ''} {apt.type ? `· ${apt.type}` : ''}
-                      </Text>
-                    </View>
-                  </View>
-                  <StatusBadge status={apt.status} />
-                </View>
-
-                <View style={[styles.itemBottom, { borderTopColor: theme.colors.surfaceHighlight }]}>
-                  <Text style={[styles.itemTime, { color: theme.colors.primary }]}>
-                    📅 {apt.date} · {apt.time_slot || apt.time || 'OPD'}
-                  </Text>
-                  {apt.phone ? (
-                    <TouchableOpacity
-                      onPress={() =>
-                        Linking.openURL(`tel:${apt.phone}`).catch(() =>
-                          Alert.alert('Dialer Error', 'Cannot launch phone dialer.')
-                        )
-                      }
-                      style={[
-                        styles.smallCallBtn,
-                        { backgroundColor: isDark ? '#064e3b' : '#dcfce7' }
-                      ]}
+          <FadeInSlideCard index={5}>
+            <View style={[styles.activityCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
+              {recentActivity.map((act, idx) => {
+                const isLast = idx === recentActivity.length - 1;
+                return (
+                  <View key={act.id}>
+                    <AnimatedScaleButton
+                      scaleTo={0.98}
+                      onPress={() => onNavigateTab(act.tab)}
+                      style={styles.activityRow}
                     >
-                      <Text style={{ color: isDark ? '#6ee7b7' : '#059669', fontSize: 11, fontWeight: '800' }}>
-                        📞 Call
-                      </Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              </AnimatedScaleButton>
-            </FadeInSlideCard>
-          ))
-        )}
+                      <View style={[styles.activityIconBox, { backgroundColor: theme.colors.surfaceHighlight }]}>
+                        <Text style={styles.activityIcon}>{act.icon}</Text>
+                      </View>
 
-        {/* Recent Messages Section */}
-        <View style={[styles.sectionHeader, { marginTop: 14 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginBottom: 0 }]}>
-            LATEST INQUIRIES
-          </Text>
-          <TouchableOpacity onPress={() => onNavigateTab('messages')}>
-            <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
-              Inbox ({counts.totalMessages}) →
-            </Text>
-          </TouchableOpacity>
-        </View>
+                      <View style={styles.activityBody}>
+                        <Text style={[styles.activityTitle, { color: theme.colors.text }]} numberOfLines={1}>
+                          {act.title}
+                        </Text>
+                        <Text style={[styles.activityDetail, { color: theme.colors.textMuted }]} numberOfLines={1}>
+                          {act.detail}
+                        </Text>
+                      </View>
 
-        {recentMsgs.length === 0 ? (
-          <View style={[styles.emptyBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
-            <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No incoming inquiries.</Text>
-          </View>
-        ) : (
-          recentMsgs.map((msg, idx) => (
-            <FadeInSlideCard key={msg.id || idx} index={idx + 4}>
-              <AnimatedScaleButton
-                scaleTo={0.98}
-                style={[
-                  styles.itemCard,
-                  {
-                    backgroundColor: theme.colors.card,
-                    borderColor: msg.read ? theme.colors.cardBorder : theme.colors.primary,
-                    borderLeftWidth: msg.read ? 1 : 4
-                  }
-                ]}
-                onPress={() => onNavigateTab('messages')}
-              >
-                <View style={styles.itemTop}>
-                  <View style={styles.patientRowLeft}>
-                    <View style={[
-                      styles.initialsAvatar,
-                      {
-                        backgroundColor: msg.read ? theme.colors.surfaceHighlight : theme.colors.primaryLight,
-                        borderColor: msg.read ? theme.colors.border : theme.colors.primary
-                      }
-                    ]}>
-                      <Text style={[styles.initialsText, { color: msg.read ? theme.colors.textSecondary : theme.colors.primary }]}>
-                        {getInitials(msg.name)}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.itemName, { color: theme.colors.text }]} numberOfLines={1}>
-                        {msg.name}
-                      </Text>
-                      <Text numberOfLines={1} style={[styles.msgSubject, { color: theme.colors.textSecondary }]}>
-                        {msg.subject || 'Consultation inquiry'}
-                      </Text>
-                    </View>
+                      {act.kind === 'appointment' ? (
+                        <StatusBadge status={act.status} />
+                      ) : act.kind === 'message' ? (
+                        act.unread ? (
+                          <View style={[styles.unreadBadge, { backgroundColor: theme.colors.dangerLight }]}>
+                            <VitalPulseDot color={theme.colors.danger} size={5.5} />
+                            <Text style={[styles.unreadText, { color: theme.colors.danger }]}>New</Text>
+                          </View>
+                        ) : (
+                          <Text style={[styles.activityChevron, { color: theme.colors.textMuted }]}>›</Text>
+                        )
+                      ) : (
+                        <Text style={styles.ratingTag}>{act.rating}★</Text>
+                      )}
+                    </AnimatedScaleButton>
+                    {!isLast && (
+                      <View style={[styles.activityDivider, { backgroundColor: theme.colors.border }]} />
+                    )}
                   </View>
-                  {!msg.read && <VitalPulseDot color={theme.colors.danger} size={7} />}
-                </View>
-                <Text numberOfLines={2} style={[styles.msgBody, { color: theme.colors.textMuted }]}>
-                  {msg.message}
-                </Text>
-              </AnimatedScaleButton>
-            </FadeInSlideCard>
-          ))
-        )}
-
-        {/* Recent Reviews Section */}
-        <View style={[styles.sectionHeader, { marginTop: 14 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary, marginBottom: 0 }]}>
-            RECENT PATIENT REVIEWS
-          </Text>
-          <TouchableOpacity onPress={() => onNavigateTab('reviews')}>
-            <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '700' }}>
-              All Reviews ({counts.totalReviews}) →
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {recentReviews.length === 0 ? (
-          <View style={[styles.emptyBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
-            <Text style={{ color: theme.colors.textMuted, fontSize: 13 }}>No reviews submitted yet.</Text>
-          </View>
-        ) : (
-          recentReviews.map((rev, idx) => (
-            <FadeInSlideCard key={rev.id || idx} index={idx + 5}>
-              <AnimatedScaleButton
-                scaleTo={0.98}
-                style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}
-                onPress={() => onNavigateTab('reviews')}
-              >
-                <View style={styles.itemTop}>
-                  <View style={styles.patientRowLeft}>
-                    <View style={[styles.initialsAvatar, { backgroundColor: theme.colors.surfaceHighlight, borderColor: '#f59e0b' }]}>
-                      <Text style={[styles.initialsText, { color: '#d97706' }]}>
-                        {getInitials(rev.name)}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.itemName, { color: theme.colors.text }]} numberOfLines={1}>
-                        {rev.name}
-                      </Text>
-                      <Text style={[styles.itemMeta, { color: theme.colors.textMuted }]} numberOfLines={1}>
-                        {rev.relation || rev.role || 'Patient'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={{ color: '#f59e0b', fontSize: 12, fontWeight: '800' }}>
-                    {'★'.repeat(Math.max(1, Math.min(5, Math.round(Number(rev.rating) || 5))))}
-                  </Text>
-                </View>
-                <Text numberOfLines={2} style={[styles.msgBody, { color: theme.colors.textSecondary }]}>
-                  "{rev.text || rev.comment || ''}"
-                </Text>
-              </AnimatedScaleButton>
-            </FadeInSlideCard>
-          ))
+                );
+              })}
+            </View>
+          </FadeInSlideCard>
         )}
       </ScrollView>
     </View>
@@ -581,73 +488,68 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10
   },
-  itemCard: {
-    padding: 14,
+  activityCard: {
     borderRadius: 18,
     borderWidth: 1,
+    overflow: 'hidden',
     marginBottom: 10,
-    shadowColor: '#0f172a',
+    shadowColor: '#0284c7',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2
   },
-  itemTop: {
+  activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    gap: 8
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 11
   },
-  patientRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1
-  },
-  initialsAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
+  activityIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  initialsText: {
-    fontSize: 13,
-    fontWeight: '900'
+  activityIcon: {
+    fontSize: 16
   },
-  itemName: {
-    fontSize: 14.5,
-    fontWeight: '800'
+  activityBody: {
+    flex: 1
   },
-  itemMeta: {
-    fontSize: 11,
-    marginTop: 1.5
-  },
-  itemBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 8,
-    borderTopWidth: 1
-  },
-  itemTime: {
-    fontSize: 12,
+  activityTitle: {
+    fontSize: 13.5,
     fontWeight: '700'
   },
-  smallCallBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 9
-  },
-  msgSubject: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 1
-  },
-  msgBody: {
+  activityDetail: {
     fontSize: 11.5,
-    lineHeight: 16
+    marginTop: 1.5
+  },
+  activityDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 61
+  },
+  unreadBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8
+  },
+  unreadText: {
+    fontSize: 10.5,
+    fontWeight: '800'
+  },
+  ratingTag: {
+    color: '#f59e0b',
+    fontSize: 13,
+    fontWeight: '800'
+  },
+  activityChevron: {
+    fontSize: 18,
+    fontWeight: '600'
   }
 });
