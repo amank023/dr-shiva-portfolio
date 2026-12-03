@@ -491,12 +491,7 @@ export default function AppointmentsTab() {
               </div>
               <div className="space-y-3">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-gray-400">Phone *</label>
-                    <span className="text-[10px] text-sky-600 dark:text-sky-400 font-semibold">
-                      {(newApt.phone || '').length}/{activePhoneRule.max} digits ({activePhoneRule.iso})
-                    </span>
-                  </div>
+                  <label className="block text-gray-400 mb-1">Phone *</label>
                   <div className="flex gap-2">
                     <select
                       value={newApt.countryCode}

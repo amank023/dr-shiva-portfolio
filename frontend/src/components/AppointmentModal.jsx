@@ -201,14 +201,9 @@ export default function AppointmentModal({ open, onClose }) {
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] font-medium">
-                    Phone / Mobile Number *
-                  </label>
-                  <span className="text-[9px] text-sky-600 dark:text-sky-400 font-semibold">
-                    {data.phone.length}/{activeRule.max} digits ({activeRule.iso})
-                  </span>
-                </div>
+                <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">
+                  Phone / Mobile Number *
+                </label>
                 <div className="flex gap-2">
                   <select
                     value={countryCode}

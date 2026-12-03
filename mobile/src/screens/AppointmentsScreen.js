@@ -545,12 +545,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                 onChangeText={t => setFormData(prev => ({ ...prev, patientName: t }))}
               />
 
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>PHONE NUMBER *</Text>
-                <Text style={{ fontSize: 10.5, fontWeight: '700', color: theme.colors.primary, marginTop: 8 }}>
-                  {formData.phone.length}/{activePhoneRule.max} digits ({activePhoneRule.iso})
-                </Text>
-              </View>
+              <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>PHONE NUMBER *</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -611,7 +606,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                       borderColor: theme.colors.border
                     }
                   ]}
-                  placeholder={`${activePhoneRule.example} (${activePhoneRule.min} digits)`}
+                  placeholder={activePhoneRule.example}
                   placeholderTextColor={theme.colors.textMuted}
                   keyboardType="phone-pad"
                   maxLength={activePhoneRule.max}
