@@ -2,15 +2,14 @@ import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useAppNavigation } from '../context/NavigationContext';
-import { VitalPulseDot, ClinicalCrossIcon, AnimatedScaleButton } from './MedicalUI';
+import { VitalPulseDot, AnimatedScaleButton } from './MedicalUI';
 
 const doctorAvatar = require('../../assets/doctor.jpg');
 
-export default function Header({ title, subtitle, engine = 'firebase-firestore' }) {
+export default function Header({ title, subtitle }) {
   const { theme, isDark } = useTheme();
   const nav = useAppNavigation();
 
-  const isFirestore = engine === 'firebase-firestore' || engine === 'Firebase Firestore (Cloud)';
   const totalBadges = nav?.totalBadges || 0;
 
   return (
@@ -23,11 +22,8 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
         }
       ]}
     >
-      {/* Subtle Top Medical Accent Line */}
-      <View style={[styles.topAccentBar, { backgroundColor: theme.colors.primary }]} />
-
-      {/* Main Navigation Row: Avatar + Title/Subtitle + Hamburger Button */}
       <View style={styles.mainRow}>
+        {/* Left: Doctor Avatar (Tap to return to Overview) */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => nav?.navigateTab?.('overview')}
@@ -53,21 +49,19 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
           </View>
         </TouchableOpacity>
 
+        {/* Middle: Clean Title & Specialty/Screen Subtitle */}
         <View style={styles.titleCol}>
           <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
             {title || 'Dr Shiva Singh'}
           </Text>
-          <Text
-            style={[
-              styles.subtitle,
-              { color: theme.colors.primary }
-            ]}
-            numberOfLines={1}
-          >
-            {subtitle || 'Critical Care Portal'}
-          </Text>
+          {subtitle ? (
+            <Text style={[styles.subtitle, { color: theme.colors.primary }]} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
 
+        {/* Right: Refined Hamburger Drawer Trigger */}
         {nav?.openMenu ? (
           <AnimatedScaleButton
             onPress={nav.openMenu}
@@ -95,69 +89,6 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
           </AnimatedScaleButton>
         ) : null}
       </View>
-
-      {/* Bottom Compact Clinical Telemetry Bar */}
-      <View
-        style={[
-          styles.statusStrip,
-          {
-            backgroundColor: theme.colors.surfaceHighlight,
-            borderTopColor: theme.colors.cardBorder
-          }
-        ]}
-      >
-        <View style={styles.stripLeft}>
-          <View
-            style={[
-              styles.icuPill,
-              {
-                backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
-                borderColor: isDark ? '#10b981' : '#a7f3d0'
-              }
-            ]}
-          >
-            <ClinicalCrossIcon size={10} color="#ffffff" bg={theme.colors.accent} />
-            <Text style={[styles.icuText, { color: isDark ? '#6ee7b7' : '#047857' }]}>
-              ICU
-            </Text>
-          </View>
-          <Text style={[styles.portalLabel, { color: theme.colors.textMuted }]} numberOfLines={1}>
-            Dr. Shiva Admin
-          </Text>
-        </View>
-
-        <View style={styles.stripRight}>
-          <View
-            style={[
-              styles.engineBadge,
-              {
-                backgroundColor: isFirestore
-                  ? (isDark ? '#451a03' : '#fef3c7')
-                  : (isDark ? '#0c2b45' : '#e0f2fe'),
-                borderColor: isFirestore ? '#f59e0b' : '#38bdf8'
-              }
-            ]}
-          >
-            <Text
-              style={[
-                styles.engineText,
-                {
-                  color: isFirestore
-                    ? (isDark ? '#fbbf24' : '#b45309')
-                    : (isDark ? '#38bdf8' : '#0369a1')
-                }
-              ]}
-            >
-              {isFirestore ? '🔥 Firestore' : '📁 LowDB'}
-            </Text>
-          </View>
-
-          <View style={styles.liveTag}>
-            <VitalPulseDot color={theme.colors.pulse} size={5.5} />
-            <Text style={[styles.liveText, { color: theme.colors.success }]}>Live</Text>
-          </View>
-        </View>
-      </View>
     </View>
   );
 }
@@ -165,20 +96,18 @@ export default function Header({ title, subtitle, engine = 'firebase-firestore' 
 const styles = StyleSheet.create({
   wrapper: {
     borderBottomWidth: 1,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
     shadowColor: '#0284c7',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    elevation: 3
-  },
-  topAccentBar: {
-    height: 2.5,
-    width: '100%'
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4
   },
   mainRow: {
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 11,
+    paddingTop: 12,
+    paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'center'
   },
@@ -212,24 +141,24 @@ const styles = StyleSheet.create({
   },
   titleCol: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 13,
     marginRight: 10,
     justifyContent: 'center'
   },
   title: {
-    fontSize: 17.5,
+    fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3
   },
   subtitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 2
   },
   hamburgerBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -240,7 +169,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end'
   },
   hLine: {
-    height: 2.2,
+    height: 2.3,
     borderRadius: 2
   },
   menuBadge: {
@@ -261,61 +190,5 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 9.5,
     fontWeight: '900'
-  },
-  statusStrip: {
-    paddingHorizontal: 16,
-    paddingVertical: 6.5,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  stripLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7
-  },
-  icuPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3.5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 0.8
-  },
-  icuText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.4
-  },
-  portalLabel: {
-    fontSize: 10.5,
-    fontWeight: '600'
-  },
-  stripRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
-  },
-  engineBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 0.8
-  },
-  engineText: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.2
-  },
-  liveTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4
-  },
-  liveText: {
-    fontSize: 10,
-    fontWeight: '700'
   }
 });
