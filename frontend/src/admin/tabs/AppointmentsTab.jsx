@@ -521,8 +521,9 @@ export default function AppointmentsTab() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-gray-400 mb-1">Age</label>
+                  <label className="block text-gray-400 mb-1">Age *</label>
                   <input
+                    required
                     type="number"
                     min={0}
                     max={120}

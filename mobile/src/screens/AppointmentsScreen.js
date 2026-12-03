@@ -58,6 +58,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
     patientName: '',
     countryCode: '+91',
     phone: '',
+    age: '',
     email: '',
     date: new Date().toISOString().split('T')[0],
     time: '10:00 AM',
@@ -136,6 +137,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
       name: formData.patientName,
       countryCode: formData.countryCode,
       phone: formData.phone,
+      age: formData.age,
       reason: formData.reason,
       email: formData.email,
       date: formData.date,
@@ -151,6 +153,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
       await createAppointment({
         name: check.cleanName,
         phone: check.formattedPhone,
+        age: check.cleanAge,
         email: formData.email.trim(),
         date: formData.date.trim(),
         time_slot: formData.time.trim(),
@@ -165,6 +168,7 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
         patientName: '',
         countryCode: '+91',
         phone: '',
+        age: '',
         email: '',
         date: new Date().toISOString().split('T')[0],
         time: '10:00 AM',
@@ -620,16 +624,32 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                 />
               </View>
 
-              <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>EMAIL ADDRESS</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
-                placeholder="e.g. patient@gmail.com"
-                placeholderTextColor={theme.colors.textMuted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={formData.email}
-                onChangeText={t => setFormData(prev => ({ ...prev, email: t }))}
-              />
+              <View style={styles.formRow}>
+                <View style={{ flex: 0.7 }}>
+                  <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>AGE *</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                    placeholder="e.g. 35"
+                    placeholderTextColor={theme.colors.textMuted}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                    value={formData.age}
+                    onChangeText={t => setFormData(prev => ({ ...prev, age: sanitizeLocalDigits(t, 3) }))}
+                  />
+                </View>
+                <View style={{ flex: 1.5 }}>
+                  <Text style={[styles.inputLabel, { color: theme.colors.textSecondary }]}>EMAIL ADDRESS</Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: theme.colors.surfaceHighlight, color: theme.colors.text, borderColor: theme.colors.border }]}
+                    placeholder="e.g. patient@gmail.com"
+                    placeholderTextColor={theme.colors.textMuted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={formData.email}
+                    onChangeText={t => setFormData(prev => ({ ...prev, email: t }))}
+                  />
+                </View>
+              </View>
 
               <View style={styles.formRow}>
                 <View style={styles.formCol}>

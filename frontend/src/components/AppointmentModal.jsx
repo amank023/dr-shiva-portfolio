@@ -232,8 +232,8 @@ export default function AppointmentModal({ open, onClose }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">Age</label>
-                  <input value={data.age} onChange={set('age')} min={0} max={120} placeholder="Age" type="number" className={`${ic} ${errors.age ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}/>
+                  <label className="block text-[9px] text-gray-400 uppercase tracking-[0.15em] mb-1.5 font-medium">Age *</label>
+                  <input value={data.age} onChange={set('age')} required min={0} max={120} placeholder="Age" type="number" className={`${ic} ${errors.age ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/20' : ''}`}/>
                   {errors.age && <p className="text-[10px] text-rose-500 mt-1 font-medium">{errors.age}</p>}
                 </div>
 

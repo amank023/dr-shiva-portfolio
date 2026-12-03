@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { logChat, createAppointment } from '../hooks/api'
 import { usePortfolioContent } from '../context/ContentContext'
-import { validateName, validateCountryPhone, validateReason } from '../utils/bookingValidation'
+import { validateName, validateCountryPhone, validateAge, validateReason } from '../utils/bookingValidation'
 
 const FLOW = {
   init:     { msg:`👋 Hello! I'm the assistant for *Dr. Shiva Singh*.\n\nHow can I help you today?`, quick:['📅 Book Appointment','ℹ️ About Dr. Singh','🏥 Services','📞 Contact Info','🕐 Consultation Hours','⭐ Leave a Review'] },
@@ -90,8 +90,20 @@ export default function WhatsAppBot() {
           break
         }
         setUd(u => ({ ...u, phone: phoneCheck.formatted }))
+        setState('book_age')
+        addTyping(`Got it (*${phoneCheck.formatted}*)! 📱\n\nPlease enter the patient's *age* (in years, required):`)
+        break
+      }
+      case 'book_age': {
+        const cleanAge = text.replace(/\D/g, '')
+        const ageErr = validateAge(cleanAge)
+        if (!cleanAge || ageErr) {
+          addTyping(`⚠️ Please enter a valid *age* (0 to 120 years):`)
+          break
+        }
+        setUd(u => ({ ...u, age: cleanAge }))
         setState('book_reason')
-        addTyping(`Got it (*${phoneCheck.formatted}*)! 📱\n\nWhat is the *reason for your visit*? (Required)`)
+        addTyping(`Thank you! What is the *reason for your visit*? (Required)`)
         break
       }
       case 'book_reason': {
@@ -115,6 +127,7 @@ export default function WhatsAppBot() {
         const aptRecord = {
           name: ud.name || 'Patient',
           phone: ud.phone || '',
+          age: ud.age || '',
           reason: ud.reason || '',
           type: ud.type || 'In-Person',
           date: text,

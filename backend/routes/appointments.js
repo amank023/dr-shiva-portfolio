@@ -25,8 +25,8 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: check.error });
     }
 
-    const { age = '', gender = '', type = 'In-Person', alt_date = '', source = 'website', meet_link, service, email } = req.body;
-    const { name, phone, reason, date, time_slot } = check.normalized;
+    const { gender = '', type = 'In-Person', alt_date = '', source = 'website', meet_link, service, email } = req.body;
+    const { name, phone, age, reason, date, time_slot } = check.normalized;
 
     let assignedMeetLink = (meet_link || '').trim();
     if (type === 'Video Call') {

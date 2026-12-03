@@ -83,11 +83,12 @@ function validateBookingPayload(body = {}) {
     return { valid: false, error: phoneCheck.error };
   }
 
-  if (ageStr !== '') {
-    const ageNum = Number(ageStr);
-    if (!Number.isInteger(ageNum) || ageNum < 0 || ageNum > 120) {
-      return { valid: false, error: 'Please enter a valid age between 0 and 120' };
-    }
+  if (ageStr === '') {
+    return { valid: false, error: 'Patient age is required' };
+  }
+  const ageNum = Number(ageStr);
+  if (!Number.isInteger(ageNum) || ageNum < 0 || ageNum > 120) {
+    return { valid: false, error: 'Please enter a valid age between 0 and 120' };
   }
 
   if (reason.length < 3) {
@@ -103,6 +104,7 @@ function validateBookingPayload(body = {}) {
     normalized: {
       name,
       phone: phoneCheck.formatted,
+      age: String(ageNum),
       reason,
       date,
       time_slot: timeSlot

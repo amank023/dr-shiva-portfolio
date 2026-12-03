@@ -107,7 +107,7 @@ export function validateReason(reason) {
 
 export function validateAge(age) {
   const s = String(age ?? '').trim();
-  if (!s) return '';
+  if (!s) return 'Patient age is required';
   const n = Number(s);
   if (!Number.isInteger(n) || n < 0 || n > 120) {
     return 'Age must be between 0 and 120';

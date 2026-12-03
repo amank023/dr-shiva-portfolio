@@ -56,7 +56,7 @@ export function validateCountryPhone(input, countryCode = '+91') {
   return { valid: true, formatted: `${rule.code} ${digits}`, localDigits: digits, rule };
 }
 
-export function validateBookingForm({ name, countryCode, phone, reason, email, date, time }) {
+export function validateBookingForm({ name, countryCode, phone, age, reason, email, date, time }) {
   const cleanName = String(name || '').trim();
   if (cleanName.length < 2 || !/[a-zA-Z]/.test(cleanName)) {
     return { valid: false, error: 'Please enter a valid patient full name.' };
@@ -64,6 +64,14 @@ export function validateBookingForm({ name, countryCode, phone, reason, email, d
   const phoneCheck = validateCountryPhone(phone, countryCode);
   if (!phoneCheck.valid) {
     return { valid: false, error: phoneCheck.error };
+  }
+  const ageStr = String(age ?? '').trim();
+  if (!ageStr) {
+    return { valid: false, error: 'Patient age is required.' };
+  }
+  const ageNum = Number(ageStr);
+  if (!Number.isInteger(ageNum) || ageNum < 0 || ageNum > 120) {
+    return { valid: false, error: 'Please enter a valid age between 0 and 120.' };
   }
   const cleanReason = String(reason || '').trim();
   if (cleanReason.length < 3) {
@@ -82,6 +90,7 @@ export function validateBookingForm({ name, countryCode, phone, reason, email, d
     valid: true,
     formattedPhone: phoneCheck.formatted,
     cleanName,
+    cleanAge: String(ageNum),
     cleanReason
   };
 }
