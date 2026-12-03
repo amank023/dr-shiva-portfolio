@@ -16,8 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import {
   getAppointments,
   createAppointment,
-  updateAppointment,
-  deleteAppointment
+  updateAppointment
 } from '../services/api';
 import Header from '../components/Header';
 import StatusBadge from '../components/StatusBadge';
@@ -30,6 +29,13 @@ const STATUS_FILTERS = [
   { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' }
 ];
+
+const getAllowedNextStatuses = (currentStatus) => {
+  const st = (currentStatus || 'pending').toLowerCase();
+  if (st === 'pending') return ['confirmed', 'completed', 'cancelled'];
+  if (st === 'confirmed') return ['completed', 'cancelled'];
+  return [];
+};
 
 export default function AppointmentsScreen({ initialOpenModal = false }) {
   const { theme } = useTheme();
@@ -114,28 +120,6 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
     } catch (err) {
       Alert.alert('Update Failed', err.message || 'Could not change status.');
     }
-  };
-
-  const handleDelete = (id, name) => {
-    Alert.alert(
-      'Delete Appointment',
-      `Are you sure you want to remove appointment for ${name || 'this patient'}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteAppointment(id);
-              setAppointments(prev => prev.filter(a => a.id !== id));
-            } catch (err) {
-              Alert.alert('Delete Failed', err.message || 'Could not delete appointment.');
-            }
-          }
-        }
-      ]
-    );
   };
 
   const handleCreateSubmit = async () => {
@@ -286,7 +270,8 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
               const time = item.time_slot || item.time || 'General OPD';
               const service = item.service || item.type || 'Clinical Visit';
               const reason = item.reason || item.message || '';
-              const status = item.status || 'pending';
+              const status = (item.status || 'pending').toLowerCase();
+              const allowedNextStatuses = getAllowedNextStatuses(status);
               const meetUrl = item.meet_link || 'https://meet.google.com';
               const accentColor =
                 status === 'confirmed'
@@ -323,7 +308,10 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                         🩺 {service}
                       </Text>
                     </View>
-                    <TouchableOpacity onPress={() => setStatusModalItem(item)}>
+                    <TouchableOpacity
+                      disabled={allowedNextStatuses.length === 0}
+                      onPress={() => allowedNextStatuses.length > 0 && setStatusModalItem(item)}
+                    >
                       <StatusBadge status={status} />
                     </TouchableOpacity>
                   </View>
@@ -383,19 +371,14 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                       <Text style={styles.actionBtnText}>{item.meet_link ? '📹 Meet ↗' : '💻 Meet'}</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={[styles.actionBtn, styles.statusBtn, { borderColor: theme.colors.border }]}
-                      onPress={() => setStatusModalItem(item)}
-                    >
-                      <Text style={[styles.statusBtnText, { color: theme.colors.primary }]}>⚙️ Status</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[styles.actionBtn, styles.deleteBtn]}
-                      onPress={() => handleDelete(item.id, name)}
-                    >
-                      <Text style={styles.deleteBtnText}>🗑️</Text>
-                    </TouchableOpacity>
+                    {allowedNextStatuses.length > 0 && (
+                      <TouchableOpacity
+                        style={[styles.actionBtn, styles.statusBtn, { borderColor: theme.colors.border }]}
+                        onPress={() => setStatusModalItem(item)}
+                      >
+                        <Text style={[styles.statusBtnText, { color: theme.colors.primary }]}>⚙️ Status</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
                 </FadeInSlideCard>
@@ -476,17 +459,14 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                 </View>
               </View>
 
-              {['pending', 'confirmed', 'completed', 'cancelled'].map(st => (
+              {getAllowedNextStatuses(statusModalItem.status).map(st => (
                 <TouchableOpacity
                   key={st}
                   style={[
                     styles.statusOption,
                     {
-                      backgroundColor:
-                        statusModalItem.status === st
-                          ? theme.colors.primaryLight
-                          : theme.colors.surfaceHighlight,
-                      borderColor: statusModalItem.status === st ? theme.colors.primary : 'transparent'
+                      backgroundColor: theme.colors.surfaceHighlight,
+                      borderColor: 'transparent'
                     }
                   ]}
                   onPress={() => handleStatusChange(statusModalItem.id, st)}
@@ -494,15 +474,9 @@ export default function AppointmentsScreen({ initialOpenModal = false }) {
                   <Text
                     style={[
                       styles.statusOptionText,
-                      {
-                        color:
-                          statusModalItem.status === st
-                            ? theme.colors.primary
-                            : theme.colors.text
-                      }
+                      { color: theme.colors.text }
                     ]}
                   >
-                    {st === 'pending' && '⏳ '}
                     {st === 'confirmed' && '✅ '}
                     {st === 'completed' && '🎉 '}
                     {st === 'cancelled' && '❌ '}
@@ -800,10 +774,7 @@ const styles = StyleSheet.create({
   },
   statusBtn: {
     borderWidth: 1,
-    backgroundColor: 'transparent'
-  },
-  deleteBtn: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: 'transparent',
     marginLeft: 'auto'
   },
   actionBtnText: {
@@ -814,9 +785,6 @@ const styles = StyleSheet.create({
   statusBtnText: {
     fontSize: 12,
     fontWeight: '600'
-  },
-  deleteBtnText: {
-    fontSize: 14
   },
   fab: {
     position: 'absolute',

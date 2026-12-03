@@ -1,9 +1,16 @@
 import { useState, useEffect } from 'react'
-import { getAppointments, updateAppointment, deleteAppointment, createAppointment } from '../../hooks/api'
-import { Search, Plus, Trash2, CheckCircle, XCircle, Clock, Check, MessageSquare, ExternalLink, Filter, Calendar, RefreshCw, AlertCircle } from 'lucide-react'
+import { getAppointments, updateAppointment, createAppointment } from '../../hooks/api'
+import { Search, Plus, CheckCircle, XCircle, Clock, Check, MessageSquare, ExternalLink, Filter, Calendar, RefreshCw, AlertCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const SLOTS = ['09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','02:00 PM','02:30 PM','03:00 PM','04:00 PM','04:30 PM','05:00 PM']
+
+const getAllowedNextStatuses = (currentStatus) => {
+  const st = (currentStatus || 'pending').toLowerCase()
+  if (st === 'pending') return ['confirmed', 'completed', 'cancelled']
+  if (st === 'confirmed') return ['completed', 'cancelled']
+  return []
+}
 
 export default function AppointmentsTab() {
   const [appointments, setAppointments] = useState([])
@@ -48,18 +55,6 @@ export default function AppointmentsTab() {
       }
     } catch {
       toast.error('Failed to update status')
-    }
-  }
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this appointment?')) return
-    try {
-      await deleteAppointment(id)
-      toast.success('Appointment deleted')
-      loadData()
-      if (selectedApt?.id === id) setSelectedApt(null)
-    } catch {
-      toast.error('Failed to delete appointment')
     }
   }
 
@@ -231,8 +226,8 @@ export default function AppointmentsTab() {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
-                        {/* Quick confirm / complete / cancel */}
-                        {a.status !== 'confirmed' && (
+                        {/* Forward-only status transitions (hidden once completed or cancelled) */}
+                        {getAllowedNextStatuses(a.status).includes('confirmed') && (
                           <button
                             title="Confirm Appointment"
                             onClick={() => handleStatusChange(a.id, 'confirmed')}
@@ -241,7 +236,7 @@ export default function AppointmentsTab() {
                             <Check size={15} />
                           </button>
                         )}
-                        {a.status !== 'completed' && (
+                        {getAllowedNextStatuses(a.status).includes('completed') && (
                           <button
                             title="Mark Completed"
                             onClick={() => handleStatusChange(a.id, 'completed')}
@@ -250,7 +245,7 @@ export default function AppointmentsTab() {
                             <CheckCircle size={15} />
                           </button>
                         )}
-                        {a.status !== 'cancelled' && (
+                        {getAllowedNextStatuses(a.status).includes('cancelled') && (
                           <button
                             title="Cancel Appointment"
                             onClick={() => handleStatusChange(a.id, 'cancelled')}
@@ -278,14 +273,6 @@ export default function AppointmentsTab() {
                           className="px-2.5 py-1 rounded-lg text-sky-600 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 font-medium text-[11px]"
                         >
                           Details
-                        </button>
-                        {/* Delete */}
-                        <button
-                          title="Delete Record"
-                          onClick={() => handleDelete(a.id)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                        >
-                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>
@@ -417,26 +404,34 @@ export default function AppointmentsTab() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 mt-6">
-              <button
-                onClick={() => handleStatusChange(selectedApt.id, 'confirmed')}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs transition-colors"
-              >
-                Confirm
-              </button>
-              <button
-                onClick={() => handleStatusChange(selectedApt.id, 'completed')}
-                className="flex-1 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-semibold text-xs transition-colors"
-              >
-                Complete
-              </button>
-              <button
-                onClick={() => handleStatusChange(selectedApt.id, 'cancelled')}
-                className="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-xs transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
+            {getAllowedNextStatuses(selectedApt.status).length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-6">
+                {getAllowedNextStatuses(selectedApt.status).includes('confirmed') && (
+                  <button
+                    onClick={() => handleStatusChange(selectedApt.id, 'confirmed')}
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs transition-colors"
+                  >
+                    Confirm
+                  </button>
+                )}
+                {getAllowedNextStatuses(selectedApt.status).includes('completed') && (
+                  <button
+                    onClick={() => handleStatusChange(selectedApt.id, 'completed')}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-semibold text-xs transition-colors"
+                  >
+                    Complete
+                  </button>
+                )}
+                {getAllowedNextStatuses(selectedApt.status).includes('cancelled') && (
+                  <button
+                    onClick={() => handleStatusChange(selectedApt.id, 'cancelled')}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-xs transition-colors"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
