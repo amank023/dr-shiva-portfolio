@@ -13,7 +13,8 @@ import {
   FileText,
   Shield,
   Settings,
-  X
+  X,
+  Check
 } from 'lucide-react'
 import {
   getActivities,
@@ -22,9 +23,9 @@ import {
 } from '../../hooks/api'
 
 const RETENTION_OPTIONS = [
-  { key: '1d', label: '1 Day', hint: 'Auto-delete after 24 hours' },
-  { key: '7d', label: '1 Week', hint: 'Auto-delete after 7 days' },
-  { key: '30d', label: '1 Month', hint: 'Maximum storage limit (30 days)' }
+  { key: '1d', badge: '1D', label: '1 Day', hint: 'Auto-delete after 24 hours' },
+  { key: '7d', badge: '1W', label: '1 Week', hint: 'Auto-delete after 7 days' },
+  { key: '30d', badge: '1M', label: '1 Month', hint: 'Maximum storage limit (30 days)' }
 ]
 
 const CATEGORY_META = {
@@ -56,6 +57,7 @@ export default function ActivityTab() {
   const [retention, setRetention] = useState('30d')
   const [loading, setLoading] = useState(true)
   const [savingRetention, setSavingRetention] = useState(false)
+  const [retentionMenuOpen, setRetentionMenuOpen] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [confirmClearOpen, setConfirmClearOpen] = useState(false)
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -79,6 +81,7 @@ export default function ActivityTab() {
   }, [loadActivities])
 
   const handleChangeRetention = async (nextKey) => {
+    setRetentionMenuOpen(false)
     if (savingRetention || nextKey === retention) return
     setSavingRetention(true)
     try {
@@ -124,87 +127,85 @@ export default function ActivityTab() {
   const activeRetention = RETENTION_OPTIONS.find((r) => r.key === retention) || RETENTION_OPTIONS[2]
 
   return (
-    <div className="space-y-6">
-      {/* Header Card & Retention Policy */}
-      <div className="bg-white dark:bg-gray-900 border border-sky-100 dark:border-white/10 rounded-2xl p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-sky-100 dark:border-white/10">
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-gray-900 border border-sky-100 dark:border-white/10 rounded-2xl p-5 shadow-sm space-y-4">
+        {/* Compact Header + Side-Corner Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-display font-bold text-xl text-gray-900 dark:text-white">
-                Activity History
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 text-[11px] font-semibold text-sky-600 dark:text-sky-400">
-                Max 1 Month
-              </span>
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              All clinical visits, inbox messages, reviews, bot chats, CMS updates & logins (stored up to 30 days max).
+            <h2 className="font-display font-bold text-lg text-gray-900 dark:text-white">
+              Activity History
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Clinical visits, inbox, reviews, bot chats, CMS updates & logins (max 1 month)
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          {/* Side-Corner Auto-Delete & Refresh Icon Buttons */}
+          <div className="flex items-center gap-2 self-end sm:self-auto relative">
             <button
               type="button"
               onClick={loadActivities}
               disabled={loading}
-              className="px-3 py-2 rounded-xl border border-sky-200 dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-sky-50 dark:hover:bg-white/5 flex items-center gap-1.5 transition-colors"
+              title="Refresh activities"
+              className="p-2 rounded-xl border border-sky-200 dark:border-white/10 text-gray-600 dark:text-gray-300 hover:bg-sky-50 dark:hover:bg-white/5 transition-colors"
             >
-              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-              Refresh
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
+
             <button
               type="button"
-              onClick={() => setConfirmClearOpen(true)}
-              disabled={clearing || activities.length === 0}
-              className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 disabled:opacity-45 flex items-center gap-1.5 transition-colors"
+              disabled={savingRetention}
+              onClick={() => setRetentionMenuOpen((v) => !v)}
+              title="Auto-delete retention policy"
+              className="px-3 py-2 rounded-xl border border-sky-200 dark:border-white/10 bg-sky-50/70 dark:bg-sky-900/20 text-sky-600 dark:text-sky-400 hover:bg-sky-100/70 dark:hover:bg-sky-900/40 text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
-              <Trash2 size={13} />
-              Clear History
+              <Clock size={14} />
+              <span>{activeRetention.badge}</span>
             </button>
+
+            {retentionMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setRetentionMenuOpen(false)}
+                />
+                <div className="absolute right-0 top-11 z-40 w-64 bg-white dark:bg-gray-900 border border-sky-100 dark:border-white/15 rounded-2xl shadow-xl p-2 space-y-1">
+                  <div className="px-2.5 py-1.5 border-b border-sky-100 dark:border-white/10">
+                    <p className="text-xs font-bold text-gray-900 dark:text-white">
+                      Auto-Delete History
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      Max storage allowed: 1 month
+                    </p>
+                  </div>
+                  {RETENTION_OPTIONS.map((opt) => {
+                    const selected = retention === opt.key
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => handleChangeRetention(opt.key)}
+                        className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition-colors ${
+                          selected
+                            ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400'
+                            : 'hover:bg-slate-50 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-semibold">{opt.label}</div>
+                          <div className="text-[10.5px] text-gray-400">{opt.hint}</div>
+                        </div>
+                        {selected && <Check size={14} />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Auto-Delete Retention Selector */}
-        <div className="pt-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-              <Clock size={17} />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-gray-900 dark:text-white">
-                Auto-Delete Retention
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {activeRetention.hint}. Anything older is removed automatically.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-gray-800/80 p-1.5 rounded-xl border border-sky-100 dark:border-white/10">
-            {RETENTION_OPTIONS.map((opt) => {
-              const selected = retention === opt.key
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  disabled={savingRetention}
-                  onClick={() => handleChangeRetention(opt.key)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                    selected
-                      ? 'bg-sky-500 text-white shadow-sm'
-                      : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Filters & Feed */}
-      <div className="bg-white dark:bg-gray-900 border border-sky-100 dark:border-white/10 rounded-2xl p-6 shadow-sm space-y-4">
+        {/* Search & Category Filters */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -247,10 +248,7 @@ export default function ActivityTab() {
           </div>
         </div>
 
-        <div className="text-[11px] font-medium text-gray-400">
-          Showing {filteredActivities.length} of {activities.length} stored activities
-        </div>
-
+        {/* Activity Feed */}
         {loading ? (
           <div className="py-12 text-center text-xs text-gray-400">Loading activity history...</div>
         ) : filteredActivities.length === 0 ? (
@@ -261,7 +259,7 @@ export default function ActivityTab() {
             </p>
             <p className="text-xs text-gray-400 mt-1">
               {activities.length === 0
-                ? 'Activity history has been cleared or no events occurred in this window.'
+                ? 'Activity history is empty or has been cleared.'
                 : 'No entries match your selected filter.'}
             </p>
           </div>
@@ -309,6 +307,21 @@ export default function ActivityTab() {
             })}
           </div>
         )}
+
+        {/* Clear History Footer (Lower Side) */}
+        {!loading && activities.length > 0 && (
+          <div className="pt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setConfirmClearOpen(true)}
+              disabled={clearing}
+              className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 disabled:opacity-45 flex items-center gap-1.5 transition-colors"
+            >
+              <Trash2 size={13} />
+              Clear Activity History
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Clear Confirmation Modal */}
@@ -325,7 +338,7 @@ export default function ActivityTab() {
               Clear Activity History?
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
-              This will permanently delete all {activities.length} stored activity logs. Future actions will continue to be tracked under your auto-delete window ({activeRetention.label}).
+              This will permanently delete all stored activity logs. Future actions will continue to be tracked under your auto-delete window ({activeRetention.label}).
             </p>
             <div className="flex justify-end gap-2.5 mt-6">
               <button

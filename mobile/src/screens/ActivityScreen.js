@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   TextInput,
-  Alert
+  Alert,
+  Modal,
+  Pressable
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -17,12 +19,12 @@ import {
   clearActivityHistory
 } from '../services/api';
 import Header from '../components/Header';
-import { AnimatedScaleButton, FadeInSlideCard } from '../components/MedicalUI';
+import { AnimatedScaleButton } from '../components/MedicalUI';
 
 const RETENTION_OPTIONS = [
-  { key: '1d', label: '1 Day', short: '24 hrs', desc: 'Auto-delete after 1 day' },
-  { key: '7d', label: '1 Week', short: '7 days', desc: 'Auto-delete after 7 days' },
-  { key: '30d', label: '1 Month', short: '30 days', desc: 'Max storage (1 month)' }
+  { key: '1d', badge: '1D', label: '1 Day', desc: 'Auto-delete logs older than 24 hours' },
+  { key: '7d', badge: '1W', label: '1 Week', desc: 'Auto-delete logs older than 7 days' },
+  { key: '30d', badge: '1M', label: '1 Month', desc: 'Maximum storage allowed (30 days)' }
 ];
 
 const CATEGORY_META = {
@@ -58,6 +60,7 @@ export default function ActivityScreen({ onNavigateTab }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [savingRetention, setSavingRetention] = useState(false);
+  const [retentionMenuOpen, setRetentionMenuOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -85,6 +88,7 @@ export default function ActivityScreen({ onNavigateTab }) {
   };
 
   const handleSelectRetention = async (nextKey) => {
+    setRetentionMenuOpen(false);
     if (savingRetention || nextKey === retention) return;
     setSavingRetention(true);
     try {
@@ -153,7 +157,7 @@ export default function ActivityScreen({ onNavigateTab }) {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header
         title="Activity History"
-        subtitle={`${activities.length} logged · Max 1 month`}
+        subtitle="Clinical & admin trail"
       />
 
       <ScrollView
@@ -167,111 +171,49 @@ export default function ActivityScreen({ onNavigateTab }) {
           />
         }
       >
-        {/* Auto-Delete Retention Policy Card */}
-        <FadeInSlideCard index={0}>
+        {/* Compact Top Toolbar: Search + Side-Corner Auto-Delete Button */}
+        <View style={styles.topControlsRow}>
           <View
             style={[
-              styles.policyCard,
+              styles.searchBox,
               { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }
             ]}
           >
-            <View style={styles.policyHeaderRow}>
-              <View style={styles.policyTitleCol}>
-                <Text style={[styles.policyTitle, { color: theme.colors.text }]}>
-                  Auto-Delete History
-                </Text>
-                <Text style={[styles.policySubtitle, { color: theme.colors.textMuted }]}>
-                  {activeRetentionMeta.desc}
-                </Text>
-              </View>
-              {savingRetention && (
-                <ActivityIndicator size="small" color={theme.colors.primary} />
-              )}
-            </View>
-
-            <View style={styles.retentionRow}>
-              {RETENTION_OPTIONS.map((opt) => {
-                const selected = retention === opt.key;
-                return (
-                  <AnimatedScaleButton
-                    key={opt.key}
-                    scaleTo={0.96}
-                    onPress={() => handleSelectRetention(opt.key)}
-                    style={[
-                      styles.retentionChip,
-                      {
-                        backgroundColor: selected
-                          ? theme.colors.primary
-                          : theme.colors.surfaceHighlight,
-                        borderColor: selected ? theme.colors.primary : theme.colors.cardBorder
-                      }
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.retentionLabel,
-                        { color: selected ? '#ffffff' : theme.colors.text }
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.retentionSub,
-                        { color: selected ? 'rgba(255,255,255,0.85)' : theme.colors.textMuted }
-                      ]}
-                    >
-                      {opt.short}
-                    </Text>
-                  </AnimatedScaleButton>
-                );
-              })}
-            </View>
-
-            <View style={[styles.policyFooter, { borderTopColor: theme.colors.border }]}>
-              <Text style={[styles.countText, { color: theme.colors.textSecondary }]}>
-                Showing {filteredActivities.length} of {activities.length} entries
-              </Text>
-              <TouchableOpacity
-                onPress={handleClearHistory}
-                disabled={clearing || activities.length === 0}
-                activeOpacity={0.75}
-                style={[
-                  styles.clearBtn,
-                  {
-                    backgroundColor: theme.colors.dangerLight,
-                    opacity: clearing || activities.length === 0 ? 0.45 : 1
-                  }
-                ]}
-              >
-                <Text style={[styles.clearBtnText, { color: theme.colors.danger }]}>
-                  {clearing ? 'Clearing...' : '🗑️ Clear History'}
-                </Text>
+            <Text style={styles.searchIcon}>🔍</Text>
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search activity..."
+              placeholderTextColor={theme.colors.textMuted}
+              style={[styles.searchInput, { color: theme.colors.text }]}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Text style={[styles.clearSearch, { color: theme.colors.textMuted }]}>✕</Text>
               </TouchableOpacity>
-            </View>
+            )}
           </View>
-        </FadeInSlideCard>
 
-        {/* Search Input */}
-        <View
-          style={[
-            styles.searchBox,
-            { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }
-          ]}
-        >
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search patient, action, CMS edit, login..."
-            placeholderTextColor={theme.colors.textMuted}
-            style={[styles.searchInput, { color: theme.colors.text }]}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={[styles.clearSearch, { color: theme.colors.textMuted }]}>✕</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => setRetentionMenuOpen(true)}
+            accessibilityLabel="Auto-delete retention settings"
+            style={[
+              styles.retentionCornerBtn,
+              { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }
+            ]}
+          >
+            {savingRetention ? (
+              <ActivityIndicator size="small" color={theme.colors.primary} />
+            ) : (
+              <>
+                <Text style={styles.cornerClockIcon}>⏱️</Text>
+                <Text style={[styles.cornerBadgeText, { color: theme.colors.primary }]}>
+                  {activeRetentionMeta.badge}
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Category Filter Strip */}
@@ -405,87 +347,128 @@ export default function ActivityScreen({ onNavigateTab }) {
             })}
           </View>
         )}
+
+        {/* Clear History Footer (Lower Side) */}
+        {!loading && activities.length > 0 && (
+          <View style={styles.bottomFooter}>
+            <TouchableOpacity
+              onPress={handleClearHistory}
+              disabled={clearing}
+              activeOpacity={0.75}
+              style={[
+                styles.bottomClearBtn,
+                {
+                  backgroundColor: theme.colors.dangerLight,
+                  borderColor: `${theme.colors.danger}33`,
+                  opacity: clearing ? 0.55 : 1
+                }
+              ]}
+            >
+              <Text style={[styles.bottomClearText, { color: theme.colors.danger }]}>
+                {clearing ? 'Clearing History...' : '🗑️ Clear Activity History'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
+
+      {/* Compact Auto-Delete Retention Picker Modal */}
+      <Modal
+        visible={retentionMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRetentionMenuOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setRetentionMenuOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={[
+              styles.modalCard,
+              { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+                  Auto-Delete History
+                </Text>
+                <Text style={[styles.modalSubtitle, { color: theme.colors.textMuted }]}>
+                  Store up to 1 month maximum
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setRetentionMenuOpen(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={[styles.modalClose, { color: theme.colors.textMuted }]}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalOptions}>
+              {RETENTION_OPTIONS.map((opt) => {
+                const selected = retention === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    activeOpacity={0.78}
+                    onPress={() => handleSelectRetention(opt.key)}
+                    style={[
+                      styles.modalOptionRow,
+                      {
+                        backgroundColor: selected
+                          ? `${theme.colors.primary}15`
+                          : theme.colors.surfaceHighlight,
+                        borderColor: selected ? theme.colors.primary : theme.colors.cardBorder
+                      }
+                    ]}
+                  >
+                    <View style={styles.modalOptionTextCol}>
+                      <Text
+                        style={[
+                          styles.modalOptionLabel,
+                          { color: selected ? theme.colors.primary : theme.colors.text }
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                      <Text style={[styles.modalOptionDesc, { color: theme.colors.textMuted }]}>
+                        {opt.desc}
+                      </Text>
+                    </View>
+                    {selected && (
+                      <Text style={[styles.modalCheck, { color: theme.colors.primary }]}>✓</Text>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 36 },
-  policyCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 15,
-    marginBottom: 14
-  },
-  policyHeaderRow: {
+  content: { padding: 16, paddingBottom: 32 },
+  topControlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12
-  },
-  policyTitleCol: { flex: 1, paddingRight: 8 },
-  policyTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.2
-  },
-  policySubtitle: {
-    fontSize: 11.5,
-    marginTop: 2,
-    fontWeight: '500'
-  },
-  retentionRow: {
-    flexDirection: 'row',
     gap: 8,
-    marginBottom: 12
-  },
-  retentionChip: {
-    flex: 1,
-    borderRadius: 13,
-    borderWidth: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    alignItems: 'center'
-  },
-  retentionLabel: {
-    fontSize: 12.5,
-    fontWeight: '800'
-  },
-  retentionSub: {
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 2
-  },
-  policyFooter: {
-    borderTopWidth: 1,
-    paddingTop: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  countText: {
-    fontSize: 12,
-    fontWeight: '600'
-  },
-  clearBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10
-  },
-  clearBtnText: {
-    fontSize: 12,
-    fontWeight: '700'
+    marginBottom: 10
   },
   searchBox: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 12,
-    height: 44,
-    marginBottom: 12
+    height: 44
   },
   searchIcon: { fontSize: 14, marginRight: 8 },
   searchInput: {
@@ -494,6 +477,18 @@ const styles = StyleSheet.create({
     paddingVertical: 0
   },
   clearSearch: { fontSize: 15, paddingHorizontal: 6, fontWeight: '700' },
+  retentionCornerBtn: {
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5
+  },
+  cornerClockIcon: { fontSize: 14 },
+  cornerBadgeText: { fontSize: 12.5, fontWeight: '800' },
   filterRow: {
     gap: 8,
     paddingBottom: 12
@@ -584,5 +579,70 @@ const styles = StyleSheet.create({
   },
   emptyIcon: { fontSize: 28, marginBottom: 8 },
   emptyTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
-  emptyDesc: { fontSize: 12.5, textAlign: 'center', lineHeight: 18 }
+  emptyDesc: { fontSize: 12.5, textAlign: 'center', lineHeight: 18 },
+  bottomFooter: {
+    marginTop: 18,
+    paddingTop: 4
+  },
+  bottomClearBtn: {
+    width: '100%',
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  bottomClearText: {
+    fontSize: 13,
+    fontWeight: '700'
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 14
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '800'
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    marginTop: 2
+  },
+  modalClose: {
+    fontSize: 16,
+    fontWeight: '700',
+    padding: 4
+  },
+  modalOptions: {
+    gap: 9
+  },
+  modalOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11
+  },
+  modalOptionTextCol: { flex: 1, paddingRight: 10 },
+  modalOptionLabel: { fontSize: 14, fontWeight: '700' },
+  modalOptionDesc: { fontSize: 11.5, marginTop: 2 },
+  modalCheck: { fontSize: 16, fontWeight: '800' }
 });
