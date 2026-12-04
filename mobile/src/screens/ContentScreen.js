@@ -11,7 +11,8 @@ import {
   Image,
   TouchableOpacity,
   Animated,
-  Easing
+  Easing,
+  NativeModules
 } from 'react-native';
 
 import { useTheme } from '../context/ThemeContext';
@@ -36,6 +37,7 @@ export default function ContentScreen({ resetKey = 0 }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pickingPhoto, setPickingPhoto] = useState(false);
 
   // null = main CMS menu (no form shown); 'profile' | 'experience' | 'skills' | 'education' | 'achievements'
   const [activeSection, setActiveSection] = useState(null);
@@ -44,6 +46,31 @@ export default function ContentScreen({ resetKey = 0 }) {
   const openSection = useCallback((key) => {
     activeSectionRef.current = key;
     setActiveSection(key);
+  }, []);
+
+  const handlePickProfilePhoto = useCallback(async () => {
+    const nativeMod = NativeModules.ClinicalNativeModule;
+    if (!nativeMod || typeof nativeMod.pickImage !== 'function') {
+      Alert.alert(
+        'Rebuild Required',
+        'Device gallery picker requires reinstalling the native Android app build.'
+      );
+      return;
+    }
+    setPickingPhoto(true);
+    try {
+      const res = await nativeMod.pickImage();
+      if (res && !res.cancelled && res.dataUri) {
+        setProfile((p) => ({ ...p, photo: res.dataUri }));
+        if (typeof nativeMod.showToast === 'function') {
+          nativeMod.showToast('Picture selected! Tap Save All Changes to publish.');
+        }
+      }
+    } catch (err) {
+      Alert.alert('Upload Failed', err?.message || 'Unable to read selected image from device.');
+    } finally {
+      setPickingPhoto(false);
+    }
   }, []);
 
   const goBackToMenu = useCallback(() => {
@@ -396,15 +423,58 @@ export default function ContentScreen({ resetKey = 0 }) {
                       style={styles.doctorPhotoThumb}
                       resizeMode="cover"
                     />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 0 }]}>PROFILE PHOTO URL</Text>
-                      <TextInput
-                        style={inputStyle}
-                        value={profile.photo || '/doctor.jpg'}
-                        onChangeText={t => setProfile(p => ({ ...p, photo: t }))}
-                        placeholder="/doctor.jpg or https://..."
-                        placeholderTextColor={theme.colors.textMuted}
-                      />
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <View style={styles.photoBtnRow}>
+                        <TouchableOpacity
+                          onPress={handlePickProfilePhoto}
+                          disabled={pickingPhoto}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.uploadPhotoBtn,
+                            { backgroundColor: theme.colors.primary, opacity: pickingPhoto ? 0.65 : 1 }
+                          ]}
+                        >
+                          {pickingPhoto ? (
+                            <ActivityIndicator size="small" color="#ffffff" />
+                          ) : (
+                            <Text style={styles.uploadPhotoBtnText}>📷 Upload Picture</Text>
+                          )}
+                        </TouchableOpacity>
+
+                        {profile.photo && profile.photo !== '/doctor.jpg' && (
+                          <TouchableOpacity
+                            onPress={() => setProfile((p) => ({ ...p, photo: '/doctor.jpg' }))}
+                            activeOpacity={0.75}
+                            style={[
+                              styles.resetPhotoBtn,
+                              { backgroundColor: theme.colors.surfaceHighlight, borderColor: theme.colors.border }
+                            ]}
+                          >
+                            <Text style={[styles.resetPhotoBtnText, { color: theme.colors.textSecondary }]}>
+                              Reset
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+
+                      <View>
+                        <Text style={[styles.label, { color: theme.colors.textSecondary, marginTop: 0 }]}>
+                          {profile.photo?.startsWith('data:image')
+                            ? 'DEVICE PICTURE READY (TAP SAVE TO PUBLISH)'
+                            : 'OR DIRECT PHOTO URL'}
+                        </Text>
+                        <TextInput
+                          style={inputStyle}
+                          value={profile.photo?.startsWith('data:image') ? '' : (profile.photo || '/doctor.jpg')}
+                          onChangeText={t => setProfile(p => ({ ...p, photo: t }))}
+                          placeholder={
+                            profile.photo?.startsWith('data:image')
+                              ? 'Uploaded from device (or paste URL)'
+                              : '/doctor.jpg or https://...'
+                          }
+                          placeholderTextColor={theme.colors.textMuted}
+                        />
+                      </View>
                     </View>
                   </View>
 
@@ -1061,10 +1131,40 @@ const styles = StyleSheet.create({
     gap: 14,
     marginBottom: 8
   },
+  photoBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap'
+  },
+  uploadPhotoBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  uploadPhotoBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800'
+  },
+  resetPhotoBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  resetPhotoBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700'
+  },
   doctorPhotoThumb: {
-    width: 58,
-    height: 58,
-    borderRadius: 16,
+    width: 64,
+    height: 64,
+    borderRadius: 14,
     borderWidth: 1.5,
     borderColor: '#0284c7'
   },

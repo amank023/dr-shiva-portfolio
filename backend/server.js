@@ -4,7 +4,7 @@ const cors    = require('cors');
 const app     = express();
 
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Request logger with duration, status code, and full original URL
 app.use((req, res, next) => {
