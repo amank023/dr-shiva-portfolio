@@ -438,25 +438,11 @@ export function CompactMenuList({ items, onSelect, activeKey, theme, compact = f
 }
 
 /**
- * Shared sub-view Back bar + right-aligned breadcrumb.
+ * Shared sub-view breadcrumb strip (navigation uses the single header Back button).
  */
-export function SubViewBackBar({ onBack, breadcrumb, theme }) {
+export function SubViewBackBar({ breadcrumb, theme }) {
   return (
     <View style={styles.subBackRow}>
-      <AnimatedScaleButton
-        scaleTo={0.95}
-        onPress={onBack}
-        style={[
-          styles.subBackBtn,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border
-          }
-        ]}
-      >
-        <Text style={[styles.subBackArrow, { color: theme.colors.primary }]}>←</Text>
-        <Text style={[styles.subBackText, { color: theme.colors.text }]}>Back</Text>
-      </AnimatedScaleButton>
       <Text style={[styles.subBreadcrumbText, { color: theme.colors.textMuted }]} numberOfLines={1}>
         {breadcrumb}
       </Text>
@@ -584,32 +570,13 @@ const styles = StyleSheet.create({
   subBackRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 10
-  },
-  subBackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6
-  },
-  subBackArrow: {
-    fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 18
-  },
-  subBackText: {
-    fontSize: 13.5,
-    fontWeight: '800'
+    justifyContent: 'flex-start',
+    marginBottom: 10
   },
   subBreadcrumbText: {
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
     flex: 1,
-    textAlign: 'right'
+    textAlign: 'left'
   }
 });
