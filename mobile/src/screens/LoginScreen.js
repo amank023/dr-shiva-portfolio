@@ -129,9 +129,12 @@ export default function LoginScreen() {
             }
           ]}
         >
-          <Text style={[styles.cardHeading, { color: theme.colors.textSecondary }]}>
-            Admin Login
-          </Text>
+          <View style={styles.cardTitleRow}>
+            <View style={[styles.cardAccentBar, { backgroundColor: theme.colors.primary }]} />
+            <Text style={[styles.cardHeading, { color: theme.colors.text }]}>
+              Admin Login
+            </Text>
+          </View>
 
           <View
             style={[
@@ -169,7 +172,7 @@ export default function LoginScreen() {
             {loading ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
-              <Text style={styles.loginBtnText}>Unlock →</Text>
+              <Text style={styles.loginBtnText}>Login</Text>
             )}
           </AnimatedScaleButton>
         </Animated.View>
@@ -228,11 +231,21 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 10
   },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14
+  },
+  cardAccentBar: {
+    width: 4,
+    height: 18,
+    borderRadius: 2
+  },
   cardHeading: {
-    fontSize: 13,
-    fontWeight: '800',
-    marginBottom: 10,
-    letterSpacing: 0.2
+    fontSize: 16.5,
+    fontWeight: '900',
+    letterSpacing: -0.2
   },
   inputRow: {
     flexDirection: 'row',
