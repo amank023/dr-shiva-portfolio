@@ -19,6 +19,7 @@ import {
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { usePortfolioContent } from '../context/ContentContext';
 import { getStoredApiUrl, setStoredApiUrl } from '../services/storage';
 import { PRESET_ENDPOINTS, getDefaultApiUrl } from '../config/apiConfig';
 import { checkHealth, autoDiscoverWorkingUrl } from '../services/api';
@@ -29,10 +30,16 @@ import {
   ClinicalCrossIcon
 } from '../components/MedicalUI';
 
-const doctorAvatar = require('../../assets/doctor.jpg');
+const defaultDoctorAvatar = require('../../assets/doctor.jpg');
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const cms = usePortfolioContent();
+  const doctorName = cms?.doctorName || 'Dr. Shiva Singh';
+  const doctorSpecialty = cms?.doctorSpecialty || 'Critical Care Specialist';
+  const doctorDegrees = cms?.doctorDegrees || 'MBBS, B.Sc. CCM';
+  const doctorRegNo = cms?.doctorRegNo || '79855';
+  const doctorPhotoSource = cms?.doctorPhotoSource || defaultDoctorAvatar;
   const { theme } = useTheme();
 
   const [password, setPassword] = useState('');
@@ -186,7 +193,7 @@ export default function LoginScreen() {
               ]}
             />
             <View style={[styles.avatarBox, { borderColor: theme.colors.primary }]}>
-              <Image source={doctorAvatar} style={styles.avatarImage} resizeMode="cover" />
+              <Image source={doctorPhotoSource} style={styles.avatarImage} resizeMode="cover" />
             </View>
             <View style={[styles.badgeOverlay, { backgroundColor: theme.colors.background }]}>
               <ClinicalCrossIcon size={20} color="#ffffff" bg={theme.colors.accent} />
@@ -200,11 +207,11 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          <Text style={[styles.title, { color: theme.colors.text }]}>
-            Dr. Shiva <Text style={{ color: theme.colors.primary }}>Singh</Text>
+          <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
+            {doctorName}
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textMuted }]}>
-            MBBS, B.Sc. CCM · Critical Care Specialist
+            {doctorDegrees} · {doctorSpecialty}
           </Text>
 
           <View style={[styles.ecgBanner, { backgroundColor: theme.colors.card, borderColor: theme.colors.cardBorder }]}>
@@ -234,7 +241,7 @@ export default function LoginScreen() {
               SECURITY MASTER KEY
             </Text>
             <Text style={[styles.regTag, { color: theme.colors.accent }]}>
-              Reg #79855
+              Reg #{doctorRegNo}
             </Text>
           </View>
 

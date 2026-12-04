@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { adminLogin } from '../hooks/api'
+import { usePortfolioContent } from '../context/ContentContext'
 import { Lock, ArrowRight, Stethoscope, Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function AdminLogin({ onLoginSuccess, onBackToSite }) {
+  const { content } = usePortfolioContent()
+  const doctorName = (content?.profile?.name || '').trim() || 'Dr. Shiva Singh'
+  const doctorPhoto = content?.profile?.photo || '/doctor.jpg'
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading]   = useState(false)
@@ -32,7 +36,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite }) {
       const { data } = await adminLogin(cleanPassword)
       if (data?.token) {
         localStorage.setItem('dr_shiva_admin_token', data.token)
-        toast.success('Welcome back, Dr. Shiva Singh! 👋')
+        toast.success(`Welcome back, ${doctorName}! 👋`)
         onLoginSuccess(data.token)
         return
       }
@@ -46,7 +50,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite }) {
       if (isFallbackMatch) {
         const fallbackToken = 'dr-shiva-token-auth-secure-2026'
         localStorage.setItem('dr_shiva_admin_token', fallbackToken)
-        toast.success('Welcome back, Dr. Shiva Singh! 👋')
+        toast.success(`Welcome back, ${doctorName}! 👋`)
         onLoginSuccess(fallbackToken)
         return
       }
@@ -66,13 +70,19 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite }) {
 
         {/* Doctor Avatar / Icon Header */}
         <div className="text-center mb-7 relative z-10">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-sky-600 mx-auto flex items-center justify-center text-white shadow-lg shadow-sky-400/30 mb-4">
-            <Stethoscope size={30} />
-          </div>
+          {doctorPhoto ? (
+            <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-sky-500 mx-auto shadow-lg shadow-sky-400/30 mb-4 bg-sky-50">
+              <img src={doctorPhoto} alt={doctorName} className="w-full h-full object-cover object-top" />
+            </div>
+          ) : (
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-sky-600 mx-auto flex items-center justify-center text-white shadow-lg shadow-sky-400/30 mb-4">
+              <Stethoscope size={30} />
+            </div>
+          )}
           <h1 className="font-display font-bold text-2xl text-gray-900 dark:text-white">
             Admin <span className="text-sky-500 italic font-light">Portal</span>
           </h1>
-          <p className="text-gray-400 text-xs mt-1">Dr. Shiva Singh Portfolio &amp; Practice Dashboard</p>
+          <p className="text-gray-400 text-xs mt-1">{doctorName} Portfolio &amp; Practice Dashboard</p>
         </div>
 
         {/* Form */}

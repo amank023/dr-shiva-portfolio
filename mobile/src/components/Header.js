@@ -2,18 +2,22 @@ import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useAppNavigation } from '../context/NavigationContext';
+import { usePortfolioContent } from '../context/ContentContext';
 import { VitalPulseDot, AnimatedScaleButton } from './MedicalUI';
 
-const doctorAvatar = require('../../assets/doctor.jpg');
+const defaultDoctorAvatar = require('../../assets/doctor.jpg');
 
 export default function Header({ title }) {
   const { theme, isDark } = useTheme();
   const nav = useAppNavigation();
+  const cms = usePortfolioContent();
+  const doctorName = cms?.doctorName || 'Dr. Shiva Singh';
+  const doctorPhotoSource = cms?.doctorPhotoSource || defaultDoctorAvatar;
 
   const totalBadges = nav?.totalBadges || 0;
   const isHome = nav?.activeTab
     ? nav.activeTab === 'overview'
-    : !title || title.toLowerCase().includes('shiva');
+    : !title || title === doctorName || title.toLowerCase().includes('shiva');
 
   return (
     <View
@@ -65,7 +69,7 @@ export default function Header({ title }) {
                 ]}
               >
                 <Image
-                  source={doctorAvatar}
+                  source={doctorPhotoSource}
                   style={styles.avatarImage}
                   resizeMode="cover"
                 />
@@ -80,7 +84,7 @@ export default function Header({ title }) {
             style={[styles.title, { color: theme.colors.text }]}
             numberOfLines={1}
           >
-            {isHome ? (title || 'Dr Shiva Singh') : title}
+            {isHome ? (title || doctorName) : title}
           </Text>
         </View>
 

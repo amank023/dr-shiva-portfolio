@@ -8,7 +8,10 @@ const links = ['about', 'experience', 'competencies', 'reviews', 'education']
 export default function Navbar({ onBook, onOpenAdmin }) {
   const { dark, toggleTheme } = useTheme()
   const { content } = usePortfolioContent()
-  const photo = content?.profile?.photo || '/doctor.jpg'
+  const p = content?.profile || {}
+  const photo = p.photo || '/doctor.jpg'
+  const doctorName = (p.name || '').trim() || 'Dr. Shiva Singh'
+  const doctorRole = (p.specialty || '').trim() || 'Critical Care Physician'
   const [scrolled, setScrolled] = useState(false)
   const [mobOpen, setMobOpen] = useState(false)
   const [active, setActive] = useState('')
@@ -44,14 +47,14 @@ export default function Navbar({ onBook, onOpenAdmin }) {
         <a href="#hero" className="flex items-center gap-3 group">
           <div className="relative">
             <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-sky-500 ring-2 ring-sky-400/30 dark:ring-sky-500/20 shadow-md shadow-sky-400/20 group-hover:scale-105 transition-transform duration-300">
-              <img src={photo} alt="Dr. Shiva Singh" className="w-full h-full object-cover object-top" />
+              <img src={photo} alt={doctorName} className="w-full h-full object-cover object-top" />
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-gray-900" title="Active on Duty" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-display font-bold text-gray-900 dark:text-white text-[1rem] leading-none tracking-tight">
-                Dr. <span className="text-sky-500">Shiva</span> Singh
+                {doctorName}
               </span>
               <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300/60 dark:border-emerald-700/60 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -59,7 +62,7 @@ export default function Navbar({ onBook, onOpenAdmin }) {
               </span>
             </div>
             <span className="block text-[9px] text-gray-400 uppercase tracking-[0.16em] font-medium mt-0.5">
-              Critical Care Physician
+              {doctorRole}
             </span>
           </div>
         </a>

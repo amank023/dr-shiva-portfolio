@@ -38,6 +38,7 @@ export default function Education() {
   const ref = useScrollReveal()
   const { content } = usePortfolioContent()
   const eduList = content?.education || DEFAULT_EDU
+  const regNo = (content?.profile?.regNo || '').trim() || '79855'
 
   return (
     <section id="education" className="py-20 px-[5%] bg-white dark:bg-gray-900 transition-colors duration-300 relative overflow-hidden">
@@ -117,7 +118,7 @@ export default function Education() {
                 Uttar Pradesh Medical Council Verified
               </p>
               <p className="text-gray-400 text-[11px] font-light">
-                Registration No. 79855 · Registered Medical Practitioner (RMP) under National Medical Commission guidelines.
+                Registration No. {regNo} · Registered Medical Practitioner (RMP) under National Medical Commission guidelines.
               </p>
             </div>
           </div>

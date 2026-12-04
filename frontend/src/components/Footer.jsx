@@ -24,7 +24,7 @@ export default function Footer({ onOpenAdmin }) {
         {/* Doctor Identity */}
         <div className="flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-sky-500/60 shadow-sm flex-shrink-0">
-            <img src={p.photo || '/doctor.jpg'} alt="Dr. Shiva Singh" className="w-full h-full object-cover object-top" />
+            <img src={p.photo || '/doctor.jpg'} alt={p.name || 'Dr. Shiva Singh'} className="w-full h-full object-cover object-top" />
           </div>
           <div>
             <div className="text-gray-900 dark:text-gray-100 font-bold text-[0.88rem] flex items-center gap-1.5 justify-center md:justify-start">
@@ -32,7 +32,9 @@ export default function Footer({ onOpenAdmin }) {
               <span className="text-teal-600 dark:text-teal-400 text-xs" title="Verified Practitioner">✓</span>
             </div>
             <div className="text-gray-400 text-[0.72rem] font-light">
-              {p.degrees || 'MBBS · B.Sc. Critical Care Medicine'} · Reg. 79855
+              {(p.degrees || 'MBBS · B.Sc. Critical Care Medicine').includes(p.regNo || '79855')
+                ? p.degrees
+                : `${p.degrees || 'MBBS · B.Sc. Critical Care Medicine'} · Reg. ${p.regNo || '79855'}`}
             </div>
           </div>
         </div>

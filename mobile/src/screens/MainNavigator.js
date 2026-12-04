@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { NavigationProvider } from '../context/NavigationContext';
+import { usePortfolioContent } from '../context/ContentContext';
 import { getAdminStats, adminLogin } from '../services/api';
 import {
   AnimatedScaleButton,
@@ -36,7 +37,7 @@ import ContentScreen from './ContentScreen';
 import SettingsScreen from './SettingsScreen';
 import ActivityScreen from './ActivityScreen';
 
-const doctorAvatar = require('../../assets/doctor.jpg');
+const defaultDoctorAvatar = require('../../assets/doctor.jpg');
 const FULL_SCREEN_WIDTH = Math.ceil(Dimensions.get('window').width);
 
 // Exact menu order: 1. CMS, 2. Bot Logs, 3. Visits, 4. Inbox, 5. Reviews, 6. Activity History, 7. Settings (+ Logout at bottom)
@@ -84,6 +85,12 @@ const MENU_ITEMS = [
 export default function MainNavigator() {
   const { theme } = useTheme();
   const { logout } = useAuth();
+  const cms = usePortfolioContent();
+  const doctorName = cms?.doctorName || 'Dr. Shiva Singh';
+  const doctorSpecialty = cms?.doctorSpecialty || 'Critical Care Specialist';
+  const doctorDegrees = cms?.doctorDegrees || 'MBBS, B.Sc. CCM';
+  const doctorRegNo = cms?.doctorRegNo || '79855';
+  const doctorPhotoSource = cms?.doctorPhotoSource || defaultDoctorAvatar;
 
   // History stack always anchored with 'overview' as the root / last page
   const [historyStack, setHistoryStack] = useState([{ tab: 'overview', fromMenu: false }]);
@@ -418,16 +425,18 @@ export default function MainNavigator() {
                 >
                   <View style={styles.drawerAvatarWrap}>
                     <View style={styles.drawerAvatarFrame}>
-                      <Image source={doctorAvatar} style={styles.drawerAvatar} resizeMode="cover" />
+                      <Image source={doctorPhotoSource} style={styles.drawerAvatar} resizeMode="cover" />
                     </View>
                     <View style={[styles.drawerDotWrap, { backgroundColor: theme.colors.heroBg }]}>
                       <VitalPulseDot color="#34d399" size={6.5} />
                     </View>
                   </View>
-                  <Text style={styles.drawerDocName} numberOfLines={1}>Dr. Shiva Singh</Text>
-                  <Text style={styles.drawerDocRole} numberOfLines={1}>Critical Care Specialist</Text>
+                  <Text style={styles.drawerDocName} numberOfLines={1}>{doctorName}</Text>
+                  <Text style={styles.drawerDocRole} numberOfLines={1}>{doctorSpecialty}</Text>
                   <Text style={styles.drawerDocCred} numberOfLines={2}>
-                    MBBS, B.Sc. CCM · Reg. No. 79855
+                    {doctorDegrees.includes(doctorRegNo)
+                      ? doctorDegrees
+                      : `${doctorDegrees} · Reg. No. ${doctorRegNo}`}
                   </Text>
                 </AnimatedScaleButton>
               </View>
@@ -487,7 +496,7 @@ export default function MainNavigator() {
                     Confirm Logout
                   </Text>
                   <Text style={[styles.authDesc, { color: theme.colors.textSecondary }]}>
-                    Are you sure you want to log out of the Dr. Shiva Singh Admin Portal? Next step requires admin password verification.
+                    Are you sure you want to log out of the {doctorName} Admin Portal? Next step requires admin password verification.
                   </Text>
 
                   <View style={styles.authBtnRow}>

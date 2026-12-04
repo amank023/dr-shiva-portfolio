@@ -3,17 +3,22 @@ import { logChat, createAppointment } from '../hooks/api'
 import { usePortfolioContent } from '../context/ContentContext'
 import { validateName, validateCountryPhone, validateAge, validateReason } from '../utils/bookingValidation'
 
-const FLOW = {
-  init:     { msg:`👋 Hello! I'm the assistant for *Dr. Shiva Singh*.\n\nHow can I help you today?`, quick:['📅 Book Appointment','ℹ️ About Dr. Singh','🏥 Services','📞 Contact Info','🕐 Consultation Hours','⭐ Leave a Review'] },
-  about:    { msg:`👨‍⚕️ *Dr. Shiva Singh*\nMBBS, B.Sc. Critical Care Medicine\nReg. 79855 · 7+ years experience\n\nSpecializes in ICU, ventilator management, and advanced critical care.`, quick:['📅 Book Appointment','🔙 Main Menu'] },
+const getFlow = (doctorName, degrees, regNo) => ({
+  init:     { msg:`👋 Hello! I'm the assistant for *${doctorName}*.\n\nHow can I help you today?`, quick:['📅 Book Appointment','ℹ️ About Doctor','🏥 Services','📞 Contact Info','🕐 Consultation Hours','⭐ Leave a Review'] },
+  about:    { msg:`👨‍⚕️ *${doctorName}*\n${degrees.includes(regNo) ? degrees : `${degrees}\nReg. ${regNo}`} · 7+ years experience\n\nSpecializes in ICU, ventilator management, and advanced critical care.`, quick:['📅 Book Appointment','🔙 Main Menu'] },
   services: { msg:`🏥 *Services:*\n• ICU/Critical Care Consultation\n• Ventilator Management\n• ACLS & Emergency Care\n• Echocardiography\n• Haemodynamic Monitoring`, quick:['📅 Book Appointment','🔙 Main Menu'] },
   contact:  { msg:`📞 +91-9889527343\n✉️ askdrshivasingh@gmail.com\n📍 Sahara City Homes, IIM Road, Lucknow`, quick:['💬 Open WhatsApp','🔙 Main Menu'] },
   hours:    { msg:`🕐 *Consultation Hours:*\nMon–Sat · 9:00 AM – 12:00 PM\nMon–Sat · 4:00 PM – 7:00 PM\nSunday: By appointment only`, quick:['📅 Book Appointment','🔙 Main Menu'] },
-}
+})
 
 export default function WhatsAppBot() {
   const { content }        = usePortfolioContent()
-  const photo              = content?.profile?.photo || '/doctor.jpg'
+  const p                  = content?.profile || {}
+  const photo              = p.photo || '/doctor.jpg'
+  const doctorName         = (p.name || '').trim() || 'Dr. Shiva Singh'
+  const degrees            = (p.degrees || '').trim() || 'MBBS, B.Sc. Critical Care Medicine'
+  const regNo              = (p.regNo || '').trim() || '79855'
+  const FLOW               = getFlow(doctorName, degrees, regNo)
   const [open,setOpen]     = useState(false)
   const [badge,setBadge]   = useState(false)
   const [msgs,setMsgs]     = useState([])
@@ -37,8 +42,8 @@ export default function WhatsAppBot() {
   const handleQuick = (q) => {
     addUser(q)
     if(q==='🔙 Main Menu')           { setState('init');    addTyping(FLOW.init.msg,    FLOW.init.quick,    600); return }
-    if(q==='📅 Book Appointment')    { setState('book_name'); addTyping(`I'll help you schedule an appointment with Dr. Shiva Singh 🗓️\n\nPlease share your *full name*:`); return }
-    if(q==='ℹ️ About Dr. Singh')     { setState('about');   addTyping(FLOW.about.msg,   FLOW.about.quick);  return }
+    if(q==='📅 Book Appointment')    { setState('book_name'); addTyping(`I'll help you schedule an appointment with ${doctorName} 🗓️\n\nPlease share your *full name*:`); return }
+    if(q==='ℹ️ About Doctor' || q==='ℹ️ About Dr. Singh') { setState('about');   addTyping(FLOW.about.msg,   FLOW.about.quick);  return }
     if(q==='🏥 Services')            { setState('services');addTyping(FLOW.services.msg,FLOW.services.quick);return }
     if(q==='📞 Contact Info')        { setState('contact'); addTyping(FLOW.contact.msg, FLOW.contact.quick);return }
     if(q==='🕐 Consultation Hours')  { setState('hours');   addTyping(FLOW.hours.msg,   FLOW.hours.quick);  return }
@@ -60,7 +65,7 @@ export default function WhatsAppBot() {
         const lower = text.toLowerCase()
         if (lower.includes('book') || lower.includes('appointment')) {
           setState('book_name')
-          addTyping(`I'd be glad to help you book an appointment with Dr. Shiva Singh 🗓️\n\nPlease share your *full name*:`)
+          addTyping(`I'd be glad to help you book an appointment with ${doctorName} 🗓️\n\nPlease share your *full name*:`)
         } else if (lower.includes('contact') || lower.includes('phone') || lower.includes('number')) {
           setState('contact')
           addTyping(FLOW.contact.msg, FLOW.contact.quick)
@@ -161,10 +166,10 @@ export default function WhatsAppBot() {
         {/* Header */}
         <div className="flex items-center gap-2.5 p-3.5 bg-gradient-to-r from-green-500 to-green-600 flex-shrink-0">
           <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/30 flex-shrink-0">
-            <img src={photo} alt="Dr. Singh" className="w-full h-full object-cover object-top"/>
+            <img src={photo} alt={doctorName} className="w-full h-full object-cover object-top"/>
           </div>
           <div className="flex-1">
-            <div className="text-white font-semibold text-[0.86rem]">Dr. Shiva Singh</div>
+            <div className="text-white font-semibold text-[0.86rem]">{doctorName}</div>
             <div className="text-green-100 text-[0.67rem] flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-green-200" style={{animation:'pulse 2s infinite'}}/>
               Online · Replies quickly

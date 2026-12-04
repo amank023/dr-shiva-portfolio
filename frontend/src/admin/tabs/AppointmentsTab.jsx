@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getAppointments, updateAppointment, createAppointment } from '../../hooks/api'
+import { usePortfolioContent } from '../../context/ContentContext'
 import {
   COUNTRY_PHONE_RULES,
   getCountryRule,
@@ -22,6 +23,8 @@ const getAllowedNextStatuses = (currentStatus) => {
 }
 
 export default function AppointmentsTab() {
+  const { content } = usePortfolioContent()
+  const doctorName = (content?.profile?.name || '').trim() || 'Dr. Shiva Singh'
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading]           = useState(true)
   const [loadError, setLoadError]       = useState(null)
@@ -288,7 +291,7 @@ export default function AppointmentsTab() {
                         {a.phone && (
                           <a
                             title="Message on WhatsApp"
-                            href={`https://wa.me/${a.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${a.name}, Dr. Shiva Singh's clinic regarding appointment ${a.apt_id}.`)}`}
+                            href={`https://wa.me/${a.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${a.name}, ${doctorName}'s clinic regarding appointment ${a.apt_id}.`)}`}
                             target="_blank"
                             rel="noreferrer"
                             className="p-1.5 rounded-lg text-green-600 hover:bg-green-50 dark:hover:bg-green-950/40 transition-colors"
@@ -404,7 +407,7 @@ export default function AppointmentsTab() {
                       </a>
                       <a
                         href={`https://wa.me/${(selectedApt.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                          `Hello ${selectedApt.name}, your Google Meet link for Dr. Shiva Singh's consultation is: ${selectedApt.meet_link}`
+                          `Hello ${selectedApt.name}, your Google Meet link for ${doctorName}'s consultation is: ${selectedApt.meet_link}`
                         )}`}
                         target="_blank"
                         rel="noreferrer"

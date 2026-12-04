@@ -4,12 +4,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { ContentProvider, usePortfolioContent } from './src/context/ContentContext';
 import LoginScreen from './src/screens/LoginScreen';
 import MainNavigator from './src/screens/MainNavigator';
 
 function RootNavigation() {
   const { isDark, theme } = useTheme();
   const { isAuthenticated, loading } = useAuth();
+  const { doctorName } = usePortfolioContent() || {};
 
   if (loading) {
     return (
@@ -19,7 +21,9 @@ function RootNavigation() {
           backgroundColor={theme.colors.background}
         />
         <Text style={styles.splashIcon}>🩺</Text>
-        <Text style={[styles.splashTitle, { color: theme.colors.text }]}>Dr. Shiva Admin</Text>
+        <Text style={[styles.splashTitle, { color: theme.colors.text }]}>
+          {doctorName || 'Dr. Shiva Singh'}
+        </Text>
         <Text style={[styles.splashSubtitle, { color: theme.colors.textSecondary }]}>
           Connecting to Clinical Practice Portal...
         </Text>
@@ -43,9 +47,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <RootNavigation />
-        </AuthProvider>
+        <ContentProvider>
+          <AuthProvider>
+            <RootNavigation />
+          </AuthProvider>
+        </ContentProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

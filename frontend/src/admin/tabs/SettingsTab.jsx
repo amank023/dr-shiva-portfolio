@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import api, { adminChangePassword } from '../../hooks/api'
+import { usePortfolioContent } from '../../context/ContentContext'
 import {
   Lock,
   Database,
@@ -20,6 +21,8 @@ const SETTINGS_MENU_ITEMS = [
 ]
 
 export default function SettingsTab({ stats }) {
+  const { content } = usePortfolioContent()
+  const doctorName = (content?.profile?.name || '').trim() || 'Dr. Shiva Singh'
   const [activeView, setActiveView] = useState(null)
 
   const [oldPassword, setOldPassword] = useState('')
@@ -301,7 +304,7 @@ export default function SettingsTab({ stats }) {
             <div className="divide-y divide-sky-100/80 dark:divide-white/10 rounded-xl border border-sky-100 dark:border-white/10 bg-sky-50/40 dark:bg-white/[0.03] text-xs">
               <div className="px-4 py-3 flex justify-between items-center">
                 <span className="text-gray-400">Application</span>
-                <span className="font-semibold text-gray-800 dark:text-gray-200">Dr. Shiva Singh · Doctor Admin Dashboard</span>
+                <span className="font-semibold text-gray-800 dark:text-gray-200">{doctorName} · Doctor Admin Dashboard</span>
               </div>
               <div className="px-4 py-3 flex justify-between items-center">
                 <span className="text-gray-400">Version</span>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useScrollReveal } from '../hooks/useScrollReveal'
+import { usePortfolioContent } from '../context/ContentContext'
 import { getReviews, createReview } from '../hooks/api'
 import toast from 'react-hot-toast'
 
@@ -27,6 +28,8 @@ function Stars({ n, size = 14 }) {
 const LABELS = ['', 'Needs Improvement', 'Fair Care', 'Good Experience', 'Very Good Treatment', 'Exceptional Clinical Care']
 
 export default function Reviews() {
+  const { content } = usePortfolioContent()
+  const doctorName = (content?.profile?.name || '').trim() || 'Dr. Shiva Singh'
   const [reviews, setReviews] = useState(DEFAULT_REVIEWS)
   const [loading, setLoading] = useState(true)
   const [rating, setRating] = useState(0)
@@ -162,7 +165,7 @@ export default function Reviews() {
           <div className="text-center py-16 medical-card mb-10 p-6">
             <div className="text-4xl mb-2">⭐</div>
             <p className="text-gray-700 dark:text-gray-200 font-semibold text-sm">No reviews yet</p>
-            <p className="text-gray-400 text-xs mt-1">Be the first to share your experience with Dr. Shiva Singh!</p>
+            <p className="text-gray-400 text-xs mt-1">Be the first to share your experience with {doctorName}!</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-12">

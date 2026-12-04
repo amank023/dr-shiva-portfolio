@@ -15,6 +15,7 @@ import {
 
 import { useTheme } from '../context/ThemeContext';
 import { useAppNavigation } from '../context/NavigationContext';
+import { usePortfolioContent } from '../context/ContentContext';
 import { adminChangePassword, checkHealth, autoDiscoverWorkingUrl } from '../services/api';
 import { getStoredApiUrl, setStoredApiUrl } from '../services/storage';
 import { API_PRESETS } from '../config/apiConfig';
@@ -36,6 +37,7 @@ const SETTINGS_MENU_ITEMS = [
 export default function SettingsScreen({ resetKey = 0 }) {
   const { theme } = useTheme();
   const nav = useAppNavigation();
+  const doctorName = usePortfolioContent()?.doctorName || 'Dr. Shiva Singh';
 
   // null = main Settings menu (no form shown); 'password' | 'backend' | 'about' = dedicated sub-view
   const [activeView, setActiveView] = useState(null);
@@ -516,7 +518,9 @@ export default function SettingsScreen({ resetKey = 0 }) {
                 <View style={[styles.aboutDetailsBox, { backgroundColor: theme.colors.surfaceHighlight, borderColor: theme.colors.border }]}>
                   <View style={styles.aboutRow}>
                     <Text style={[styles.aboutKey, { color: theme.colors.textMuted }]}>APPLICATION</Text>
-                    <Text style={[styles.aboutVal, { color: theme.colors.text }]}>Dr. Shiva Singh · Clinical Care Admin</Text>
+                    <Text style={[styles.aboutVal, { color: theme.colors.text }]}>
+                      {doctorName} · Clinical Care Admin
+                    </Text>
                   </View>
                   <View style={[styles.aboutDivider, { backgroundColor: theme.colors.border }]} />
 

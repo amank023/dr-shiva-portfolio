@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { createAppointment, getAppointments } from '../hooks/api'
+import { usePortfolioContent } from '../context/ContentContext'
 import {
   COUNTRY_PHONE_RULES,
   getCountryRule,
@@ -14,6 +15,9 @@ import toast from 'react-hot-toast'
 const SLOTS = ['09:00 AM','09:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','02:00 PM','02:30 PM','03:00 PM','04:00 PM','04:30 PM','05:00 PM']
 
 export default function AppointmentModal({ open, onClose }) {
+  const { content } = usePortfolioContent()
+  const doctorName = (content?.profile?.name || '').trim() || 'Dr. Shiva Singh'
+  const doctorSpecialty = (content?.profile?.specialty || '').trim() || 'Critical Care'
   const [step, setStep]         = useState(1)
   const [aptId, setAptId]       = useState('')
   const [meetLink, setMeetLink] = useState('')
@@ -131,7 +135,7 @@ export default function AppointmentModal({ open, onClose }) {
         <div className="flex items-start justify-between mb-4">
           <div>
             <h2 className="font-display font-bold text-gray-900 dark:text-white text-2xl leading-tight">Book an <em className="text-sky-500 font-light italic">Appointment</em></h2>
-            <p className="text-gray-400 text-[0.75rem] mt-1">👨‍⚕️ Dr. Shiva Singh · Critical Care</p>
+            <p className="text-gray-400 text-[0.75rem] mt-1">👨‍⚕️ {doctorName} · {doctorSpecialty}</p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-white/10 flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors text-base cursor-pointer">✕</button>
         </div>
@@ -327,7 +331,7 @@ export default function AppointmentModal({ open, onClose }) {
                         Selected
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-gray-500 dark:text-gray-400 leading-tight">Private 1-on-1 virtual consult with Dr. Shiva Singh</p>
+                    <p className="text-[10.5px] text-gray-500 dark:text-gray-400 leading-tight">Private 1-on-1 virtual consult with {doctorName}</p>
                   </div>
                 </div>
 
@@ -503,7 +507,7 @@ export default function AppointmentModal({ open, onClose }) {
             <div className="flex flex-col gap-2">
               <a
                 href={`https://wa.me/919889527343?text=${encodeURIComponent(
-                  `Hello Dr. Shiva Singh,\n\nConfirming my appointment.\nID: ${aptId}\nName: ${data.name}\nDate: ${data.date}\nTime: ${data.time_slot}\nType: ${data.type}${data.type === 'Video Call' && meetLink ? `\nGoogle Meet: ${meetLink}` : ''}\n\nKindly confirm.`
+                  `Hello ${doctorName},\n\nConfirming my appointment.\nID: ${aptId}\nName: ${data.name}\nDate: ${data.date}\nTime: ${data.time_slot}\nType: ${data.type}${data.type === 'Video Call' && meetLink ? `\nGoogle Meet: ${meetLink}` : ''}\n\nKindly confirm.`
                 )}`}
                 target="_blank"
                 rel="noreferrer"

@@ -11,6 +11,7 @@ import {
   TouchableOpacity
 } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import { usePortfolioContent } from '../context/ContentContext';
 import { getAdminStats } from '../services/api';
 import Header from '../components/Header';
 import StatCard from '../components/StatCard';
@@ -25,6 +26,9 @@ import {
 
 export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) {
   const { theme, isDark } = useTheme();
+  const cms = usePortfolioContent();
+  const doctorName = cms?.doctorName || 'Dr. Shiva Singh';
+  const doctorSpecialty = cms?.doctorSpecialty || 'Critical Care Specialist';
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -144,8 +148,8 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header
-        title="Dr Shiva Singh"
-        subtitle="Critical Care Specialist"
+        title={doctorName}
+        subtitle={doctorSpecialty}
         engine={stats?.engine}
       />
 

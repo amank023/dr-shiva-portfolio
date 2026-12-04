@@ -17,6 +17,7 @@ import {
 
 import { useTheme } from '../context/ThemeContext';
 import { useAppNavigation } from '../context/NavigationContext';
+import { usePortfolioContent, resolveDoctorPhotoSource } from '../context/ContentContext';
 import { getContent, updateContent, resetContent } from '../services/api';
 import Header from '../components/Header';
 import {
@@ -33,6 +34,7 @@ const SKILL_CATEGORIES = ['Procedures', 'Emergency', 'Diagnostics', 'Administrat
 export default function ContentScreen({ resetKey = 0 }) {
   const { theme } = useTheme();
   const nav = useAppNavigation();
+  const cms = usePortfolioContent();
   const [content, setContent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -141,6 +143,7 @@ export default function ContentScreen({ resetKey = 0 }) {
 
   const applyServerContent = useCallback((data) => {
     setContent(data);
+    cms?.applyContent?.(data);
     if (data?.profile) {
       setProfile({
         photo: data.profile.photo || '/doctor.jpg',
@@ -419,7 +422,7 @@ export default function ContentScreen({ resetKey = 0 }) {
 
                   <View style={styles.photoContainer}>
                     <Image
-                      source={profile.photo && (profile.photo.startsWith('http') || profile.photo.startsWith('data:image')) ? { uri: profile.photo } : doctorAvatar}
+                      source={resolveDoctorPhotoSource(profile.photo)}
                       style={styles.doctorPhotoThumb}
                       resizeMode="cover"
                     />
