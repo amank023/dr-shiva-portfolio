@@ -27,34 +27,69 @@ export async function pingEndpoint(baseUrl, timeoutMs = 3000) {
   }
 }
 
+let inFlightDiscovery = null;
+
 /**
- * Auto-discover the active backend server URL from candidate endpoints
+ * Race multiple endpoint probes and resolve as soon as the first one answers OK.
+ */
+function probeFirstWorking(urls, timeoutMs = 2000) {
+  if (!urls || urls.length === 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let remaining = urls.length;
+    let settled = false;
+    urls.forEach((url) => {
+      pingEndpoint(url, timeoutMs)
+        .then((ok) => {
+          if (ok && !settled) {
+            settled = true;
+            resolve(url);
+            return;
+          }
+          remaining -= 1;
+          if (remaining === 0 && !settled) {
+            resolve(null);
+          }
+        })
+        .catch(() => {
+          remaining -= 1;
+          if (remaining === 0 && !settled) {
+            resolve(null);
+          }
+        });
+    });
+  });
+}
+
+/**
+ * Auto-discover the active backend server URL from candidate endpoints (coalesced across callers)
  */
 export async function autoDiscoverWorkingUrl() {
-  const current = await getStoredApiUrl();
+  if (inFlightDiscovery) return inFlightDiscovery;
 
-  // Test current first with short timeout
-  if (await pingEndpoint(current, 2000)) {
-    return current;
-  }
+  inFlightDiscovery = (async () => {
+    const current = await getStoredApiUrl();
 
-  // Probe candidates in parallel
-  const candidates = CANDIDATE_URLS.filter(u => u !== current);
-  const probes = candidates.map(async (url) => {
-    const ok = await pingEndpoint(url, 3000);
-    return ok ? url : null;
+    // Test current first with short timeout
+    if (await pingEndpoint(current, 1800)) {
+      return current;
+    }
+
+    // Probe alternate candidates concurrently and pick first healthy host
+    const candidates = CANDIDATE_URLS.filter((u) => u !== current);
+    const working = await probeFirstWorking(candidates, 2200);
+
+    if (working) {
+      console.log(`[API Auto-Discovery] Switched to working backend: ${working}`);
+      await setStoredApiUrl(working);
+      return working;
+    }
+
+    return null;
+  })().finally(() => {
+    inFlightDiscovery = null;
   });
 
-  const results = await Promise.all(probes);
-  const working = results.find(u => u !== null);
-
-  if (working) {
-    console.log(`[API Auto-Discovery] Switched to working backend: ${working}`);
-    await setStoredApiUrl(working);
-    return working;
-  }
-
-  return current;
+  return inFlightDiscovery;
 }
 
 /**
@@ -79,7 +114,7 @@ async function request(endpoint, options = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const timeoutMs = options.timeout || 25000;
+  const timeoutMs = options.timeout || 12000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -129,8 +164,8 @@ async function request(endpoint, options = {}) {
       console.warn(`[API] Connection failed to ${fullUrl}. Attempting auto-discovery...`);
       try {
         const workingUrl = await autoDiscoverWorkingUrl();
-        if (workingUrl && workingUrl !== baseUrl) {
-          console.log(`[API] Retrying on newly discovered URL: ${workingUrl}`);
+        if (workingUrl) {
+          console.log(`[API] Retrying request on reachable backend: ${workingUrl}`);
           return request(endpoint, { ...options, _retry: true });
         }
       } catch (discoveryErr) {
@@ -139,7 +174,7 @@ async function request(endpoint, options = {}) {
     }
 
     if (err.name === 'AbortError') {
-      throw new Error(`The backend server at ${baseUrl} took too long to respond (>25s).\n\nPlease verify:\n1. Backend is running (npm run dev)\n2. USB Cable: run 'adb reverse tcp:5000 tcp:5000'\n3. Wi-Fi: ensure phone and PC are on same Wi-Fi (${CURRENT_HOST_IP})`);
+      throw new Error(`The backend server at ${baseUrl} took too long to respond.\n\nPlease verify:\n1. Backend is running (npm run dev)\n2. USB Cable: run 'adb reverse tcp:5000 tcp:5000'\n3. Wi-Fi: ensure phone and PC are on same Wi-Fi (${CURRENT_HOST_IP})`);
     }
 
     if (err.message?.includes('Network request failed') || err.message?.includes('Failed to fetch')) {

@@ -3,8 +3,15 @@ const express = require('express');
 const cors    = require('cors');
 const app     = express();
 
+const dataService = require('./db/dataService');
+
+app.set('etag', false);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '5mb' }));
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 // Request logger with duration, status code, and full original URL
 app.use((req, res, next) => {
@@ -69,6 +76,9 @@ if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     console.log(`🗄️  Active Database Engine: ${isFirebaseConfigured() ? '🔥 Firebase Cloud Firestore' : '📁 Local LowDB (portfolio.json)'}`);
+    // Warm up caches in background so initial dashboard requests return immediately
+    dataService.getStats().catch(() => {});
+    dataService.getContent().catch(() => {});
   });
 }
 

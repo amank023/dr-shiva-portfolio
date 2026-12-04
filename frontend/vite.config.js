@@ -12,6 +12,8 @@ const commonProxy = {
   '/reviews':      { target: backendTarget, changeOrigin: true, secure: false },
   '/content':      { target: backendTarget, changeOrigin: true, secure: false },
   '/stats':        { target: backendTarget, changeOrigin: true, secure: false },
+  '/activity':     { target: backendTarget, changeOrigin: true, secure: false },
+  '/activities':   { target: backendTarget, changeOrigin: true, secure: false },
   '/auth':         { target: backendTarget, changeOrigin: true, secure: false },
   '/login':        { target: backendTarget, changeOrigin: true, secure: false },
 }

@@ -107,11 +107,25 @@ async function getNextFirestoreId(collectionName) {
   return ids.length === 0 ? 1 : Math.max(...ids) + 1;
 }
 
-// Resilient wrapper: tries Firestore first, gracefully falls back to Local LowDB on any error
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+function syncLocalStore(key, value) {
+  try {
+    db.set(key, value).write();
+  } catch (_) {}
+}
+
+// Resilient wrapper: tries Firestore first (bounded to 5.5s), gracefully falls back to Local LowDB on timeout/error
 async function runWithFallback(fsFn, localFn, opName) {
   if (isFirebaseConfigured()) {
     try {
-      return await fsFn();
+      return await withTimeout(fsFn(), 5500, opName || 'Firestore');
     } catch (err) {
       console.warn(`⚠️ [Firestore Fallback] ${opName} failed (${err.message}). Seamlessly serving from Local LowDB.`);
     }
@@ -137,10 +151,13 @@ async function getAppointments() {
           batch.set(fs.collection('appointments').doc(apt.apt_id), apt);
         }
         await batch.commit();
+        syncLocalStore('appointments', DEFAULT_APPOINTMENTS);
         return [...DEFAULT_APPOINTMENTS];
       }
       const list = snap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
-      return list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      const sorted = list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      syncLocalStore('appointments', sorted);
+      return sorted;
     },
     async () => {
       let list = db.get('appointments').value();
@@ -292,10 +309,14 @@ async function getReviews() {
           batch.set(ref, rev);
         }
         await batch.commit();
-        return [...DEFAULT_REVIEWS].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+        const sorted = [...DEFAULT_REVIEWS].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+        syncLocalStore('reviews', sorted);
+        return sorted;
       }
       const list = snap.docs.map(doc => doc.data());
-      return list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      const sorted = list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      syncLocalStore('reviews', sorted);
+      return sorted;
     },
     async () => {
       let reviews = db.get('reviews').value();
@@ -435,13 +456,16 @@ async function getMessages() {
         // Seed default messages if collection is empty
         const batch = fs.batch();
         for (const msg of DEFAULT_MESSAGES) {
-          batch.set(fs.collection('messages').doc(`msg_${msg.id}`, msg), msg);
+          batch.set(fs.collection('messages').doc(`msg_${msg.id}`), msg);
         }
         await batch.commit();
+        syncLocalStore('messages', DEFAULT_MESSAGES);
         return [...DEFAULT_MESSAGES];
       }
       const list = snap.docs.map(doc => doc.data());
-      return list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      const sorted = list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      syncLocalStore('messages', sorted);
+      return sorted;
     },
     async () => {
       let list = db.get('messages').value();
@@ -549,7 +573,9 @@ async function getChatLogs() {
       const fs = getFirestore();
       const snap = await fs.collection('chat_logs').get();
       const list = snap.docs.map(doc => doc.data());
-      return list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      const sorted = list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      syncLocalStore('chat_logs', sorted);
+      return sorted;
     },
     async () => {
       return db.get('chat_logs').sortBy('created_at').reverse().value() || [];
@@ -644,9 +670,12 @@ async function getContent() {
       const snap = await docRef.get();
       if (!snap.exists) {
         await docRef.set(defaultContent);
+        syncLocalStore('content', defaultContent);
         return defaultContent;
       }
-      return snap.data();
+      const data = snap.data();
+      syncLocalStore('content', data);
+      return data;
     },
     async () => {
       let content = db.get('content').value();
@@ -1075,13 +1104,15 @@ async function getStats() {
       let reviews = [];
       let messages = [];
       let chatLogs = [];
+      let activityData = { activities: [], retention: '30d' };
 
       try {
-        [appointments, reviews, messages, chatLogs] = await Promise.all([
+        [appointments, reviews, messages, chatLogs, activityData] = await Promise.all([
           getAppointments(),
           getReviews(),
           getMessages(),
-          getChatLogs()
+          getChatLogs(),
+          getActivities().catch(() => ({ activities: [], retention: '30d' }))
         ]);
       } catch (err) {
         console.warn('⚠️ [Stats] Fallback to local store for stats calculation:', err.message);
@@ -1089,9 +1120,8 @@ async function getStats() {
         reviews      = db.get('reviews').value() || [];
         messages     = db.get('messages').value() || [];
         chatLogs     = db.get('chat_logs').value() || [];
+        activityData = { activities: db.get('activity_logs').value() || [], retention: '30d' };
       }
-
-      const activityData = await getActivities().catch(() => ({ activities: [], retention: '30d' }));
 
       const safeApts = Array.isArray(appointments) ? appointments : [];
       const safeRevs = Array.isArray(reviews) ? reviews : [];

@@ -28,13 +28,16 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState('');
 
   const fetchStats = async () => {
     try {
       const data = await getAdminStats();
       setStats(data);
+      setFetchError('');
     } catch (e) {
       console.warn('Overview stats error:', e.message);
+      setFetchError(e.message || 'Unable to connect to backend.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -257,6 +260,27 @@ export default function OverviewScreen({ onNavigateTab, onOpenNewAppointment }) 
         </FadeInSlideCard>
 
         {/* 2x2 KPI Telemetry Grid */}
+        {!!fetchError && !stats && (
+          <TouchableOpacity
+            onPress={() => {
+              setLoading(true);
+              fetchStats();
+            }}
+            activeOpacity={0.8}
+            style={[
+              styles.errorBanner,
+              { backgroundColor: theme.colors.dangerLight, borderColor: `${theme.colors.danger}40` }
+            ]}
+          >
+            <Text style={[styles.errorBannerTitle, { color: theme.colors.danger }]}>
+              Backend not reachable · Tap to Retry
+            </Text>
+            <Text style={[styles.errorBannerSub, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+              {fetchError.split('\n')[0]}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <Text style={[styles.sectionTitle, { color: theme.colors.textSecondary }]}>
           PRACTICE METRICS
         </Text>
@@ -601,5 +625,19 @@ const styles = StyleSheet.create({
   viewAllLink: {
     fontSize: 12,
     fontWeight: '700'
+  },
+  errorBanner: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 14
+  },
+  errorBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800'
+  },
+  errorBannerSub: {
+    fontSize: 11.5,
+    marginTop: 2
   }
 });
