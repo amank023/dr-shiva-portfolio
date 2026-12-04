@@ -129,11 +129,11 @@ export default function LoginScreen() {
             }
           ]}
         >
-          <View style={styles.cardTitleRow}>
-            <View style={[styles.cardAccentBar, { backgroundColor: theme.colors.primary }]} />
+          <View style={styles.cardTitleWrap}>
             <Text style={[styles.cardHeading, { color: theme.colors.text }]}>
               Admin Login
             </Text>
+            <View style={[styles.cardAccentBar, { backgroundColor: theme.colors.primary }]} />
           </View>
 
           <View
@@ -231,21 +231,22 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 10
   },
-  cardTitleRow: {
-    flexDirection: 'row',
+  cardTitleWrap: {
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 14
-  },
-  cardAccentBar: {
-    width: 4,
-    height: 18,
-    borderRadius: 2
+    justifyContent: 'center',
+    marginBottom: 16
   },
   cardHeading: {
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '900',
-    letterSpacing: -0.2
+    letterSpacing: -0.2,
+    textAlign: 'center'
+  },
+  cardAccentBar: {
+    width: 38,
+    height: 3.5,
+    borderRadius: 2,
+    marginTop: 5
   },
   inputRow: {
     flexDirection: 'row',
