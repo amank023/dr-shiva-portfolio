@@ -24,7 +24,6 @@ import { getAdminStats, adminLogin } from '../services/api';
 import {
   AnimatedScaleButton,
   VitalPulseDot,
-  ClinicalCrossIcon,
   CompactMenuList
 } from '../components/MedicalUI';
 
@@ -38,7 +37,7 @@ import SettingsScreen from './SettingsScreen';
 import ActivityScreen from './ActivityScreen';
 
 const doctorAvatar = require('../../assets/doctor.jpg');
-const HALF_SCREEN_OFFSET = Math.ceil(Dimensions.get('window').width * 0.55);
+const FULL_SCREEN_WIDTH = Math.ceil(Dimensions.get('window').width);
 
 // Exact menu order: 1. CMS, 2. Bot Logs, 3. Visits, 4. Inbox, 5. Reviews, 6. Activity History, 7. Settings (+ Logout at bottom)
 // Overview is accessible by tapping the compact doctor profile header and always remains the root/last page
@@ -143,11 +142,11 @@ export default function MainNavigator() {
     }
   }, [logoutPassword, logout]);
 
-  // 1/2 Screen Width Hamburger Drawer State
+  // Full-Screen Hamburger Drawer State
   const [menuVisible, setMenuVisible] = useState(false);
   const menuVisibleRef = useRef(false);
   const subBackHandlerRef = useRef(null);
-  const drawerSlide = useRef(new Animated.Value(HALF_SCREEN_OFFSET)).current;
+  const drawerSlide = useRef(new Animated.Value(FULL_SCREEN_WIDTH)).current;
   const backdropFade = useRef(new Animated.Value(0)).current;
 
   const registerSubBackHandler = useCallback((fn) => {
@@ -193,7 +192,7 @@ export default function MainNavigator() {
   const openMenu = useCallback(() => {
     menuVisibleRef.current = true;
     setMenuVisible(true);
-    drawerSlide.setValue(HALF_SCREEN_OFFSET);
+    drawerSlide.setValue(FULL_SCREEN_WIDTH);
     backdropFade.setValue(0);
     Animated.parallel([
       Animated.timing(backdropFade, {
@@ -218,7 +217,7 @@ export default function MainNavigator() {
         useNativeDriver: true
       }),
       Animated.timing(drawerSlide, {
-        toValue: HALF_SCREEN_OFFSET,
+        toValue: FULL_SCREEN_WIDTH,
         duration: 160,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true
@@ -379,7 +378,7 @@ export default function MainNavigator() {
           {activeTab === 'activity' && <ActivityScreen onNavigateTab={handleNavigateTab} />}
         </Animated.View>
 
-        {/* Half-Screen (1/2) Right-Side Hamburger Drawer */}
+        {/* Full-Screen Hamburger Drawer */}
         <Modal
           visible={menuVisible}
           transparent
@@ -396,7 +395,6 @@ export default function MainNavigator() {
                 styles.drawerContainer,
                 {
                   backgroundColor: theme.colors.surface,
-                  borderLeftColor: theme.colors.cardBorder,
                   transform: [{ translateX: drawerSlide }]
                 }
               ]}
@@ -404,10 +402,6 @@ export default function MainNavigator() {
               {/* Clinical Top Strip */}
               <View style={[styles.drawerHero, { backgroundColor: theme.colors.heroBg, borderBottomColor: theme.colors.heroBorder }]}>
                 <View style={styles.drawerTopBar}>
-                  <View style={styles.drawerCrossRow}>
-                    <ClinicalCrossIcon size={15} color="#ffffff" bg="#0ea5e9" />
-                    <Text style={styles.drawerMenuTitle}>MENU</Text>
-                  </View>
                   <TouchableOpacity
                     onPress={() => closeMenu()}
                     style={styles.closeBtn}
@@ -452,7 +446,6 @@ export default function MainNavigator() {
                   activeKey={activeTab}
                   onSelect={handleSelectMenuItem}
                   theme={theme}
-                  compact
                 />
               </ScrollView>
 
@@ -609,9 +602,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(5, 10, 22, 0.48)'
   },
   drawerContainer: {
-    width: '50%',
+    width: '100%',
     height: '100%',
-    borderLeftWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: -6, height: 0 },
     shadowOpacity: 0.25,
@@ -620,26 +612,15 @@ const styles = StyleSheet.create({
   },
   drawerHero: {
     paddingTop: 40,
-    paddingBottom: 14,
-    paddingHorizontal: 14,
+    paddingBottom: 16,
+    paddingHorizontal: 18,
     borderBottomWidth: 1
   },
   drawerTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12
-  },
-  drawerCrossRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5
-  },
-  drawerMenuTitle: {
-    color: '#7dd3fc',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.9
+    justifyContent: 'flex-end',
+    marginBottom: 8
   },
   closeBtn: {
     width: 28,
