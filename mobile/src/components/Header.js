@@ -26,16 +26,33 @@ export default function Header({ title }) {
       ]}
     >
       <View style={styles.mainRow}>
-        {/* Left Symmetric Spacer keeps Center Block geometrically centered */}
-        <View style={styles.sideSlot} />
+        {/* Upper-Left Corner: Small Back Button on secondary pages; spacer on Home */}
+        <View style={[styles.sideSlot, styles.leftAlign]}>
+          {!isHome ? (
+            <TouchableOpacity
+              onPress={() => (nav?.goBack ? nav.goBack() : nav?.navigateTab?.('overview'))}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 12 }}
+              accessibilityLabel="Back to previous page"
+              style={[
+                styles.smallBackBtn,
+                {
+                  backgroundColor: theme.colors.primaryLight,
+                  borderColor: isDark ? theme.colors.cardBorder : '#bae6fd'
+                }
+              ]}
+            >
+              <View style={styles.backIconBox}>
+                <View style={[styles.backShaft, { backgroundColor: theme.colors.primaryDark }]} />
+                <View style={[styles.backArmTop, { backgroundColor: theme.colors.primaryDark }]} />
+                <View style={[styles.backArmBottom, { backgroundColor: theme.colors.primaryDark }]} />
+              </View>
+            </TouchableOpacity>
+          ) : null}
+        </View>
 
         {/* Center: Home shows Profile Picture + Name; subpages show Title only */}
-        <TouchableOpacity
-          activeOpacity={isHome ? 1 : 0.78}
-          disabled={isHome}
-          onPress={() => nav?.navigateTab?.('overview')}
-          style={styles.centerCluster}
-        >
+        <View style={styles.centerCluster}>
           {isHome && (
             <View style={styles.avatarWrapper}>
               <View
@@ -65,43 +82,15 @@ export default function Header({ title }) {
           >
             {isHome ? (title || 'Dr Shiva Singh') : title}
           </Text>
-        </TouchableOpacity>
+        </View>
 
-        {/* Right: Hamburger on Home; Back button to previous page on all other pages */}
+        {/* Upper-Right Corner: Hamburger shown only on Home page */}
         <View style={[styles.sideSlot, styles.rightAlign]}>
-          {isHome ? (
-            nav?.openMenu ? (
-              <AnimatedScaleButton
-                onPress={nav.openMenu}
-                scaleTo={0.92}
-                accessibilityLabel="Open navigation menu"
-                style={[
-                  styles.hamburgerBtn,
-                  {
-                    backgroundColor: theme.colors.primaryLight,
-                    borderColor: isDark ? theme.colors.cardBorder : '#bae6fd'
-                  }
-                ]}
-              >
-                <View style={styles.hamburgerLines}>
-                  <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
-                  <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 11 }]} />
-                  <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
-                </View>
-                {totalBadges > 0 && (
-                  <View style={styles.menuBadge}>
-                    <Text style={styles.menuBadgeText}>
-                      {totalBadges > 9 ? '9+' : totalBadges}
-                    </Text>
-                  </View>
-                )}
-              </AnimatedScaleButton>
-            ) : null
-          ) : (
+          {isHome && nav?.openMenu ? (
             <AnimatedScaleButton
-              onPress={() => (nav?.goBack ? nav.goBack() : nav?.navigateTab?.('overview'))}
+              onPress={nav.openMenu}
               scaleTo={0.92}
-              accessibilityLabel="Back to previous page"
+              accessibilityLabel="Open navigation menu"
               style={[
                 styles.hamburgerBtn,
                 {
@@ -110,13 +99,20 @@ export default function Header({ title }) {
                 }
               ]}
             >
-              <View style={styles.backIconBox}>
-                <View style={[styles.backShaft, { backgroundColor: theme.colors.primaryDark }]} />
-                <View style={[styles.backArmTop, { backgroundColor: theme.colors.primaryDark }]} />
-                <View style={[styles.backArmBottom, { backgroundColor: theme.colors.primaryDark }]} />
+              <View style={styles.hamburgerLines}>
+                <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
+                <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 11 }]} />
+                <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
               </View>
+              {totalBadges > 0 && (
+                <View style={styles.menuBadge}>
+                  <Text style={styles.menuBadgeText}>
+                    {totalBadges > 9 ? '9+' : totalBadges}
+                  </Text>
+                </View>
+              )}
             </AnimatedScaleButton>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
@@ -146,8 +142,49 @@ const styles = StyleSheet.create({
     height: 42,
     justifyContent: 'center'
   },
+  leftAlign: {
+    alignItems: 'flex-start'
+  },
   rightAlign: {
     alignItems: 'flex-end'
+  },
+  smallBackBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  backIconBox: {
+    width: 13,
+    height: 11,
+    justifyContent: 'center',
+    position: 'relative'
+  },
+  backShaft: {
+    width: 12,
+    height: 1.9,
+    borderRadius: 2,
+    alignSelf: 'flex-end'
+  },
+  backArmTop: {
+    position: 'absolute',
+    left: 0,
+    top: 2.3,
+    width: 6.8,
+    height: 1.9,
+    borderRadius: 2,
+    transform: [{ rotate: '-42deg' }]
+  },
+  backArmBottom: {
+    position: 'absolute',
+    left: 0,
+    bottom: 2.3,
+    width: 6.8,
+    height: 1.9,
+    borderRadius: 2,
+    transform: [{ rotate: '42deg' }]
   },
   centerCluster: {
     flex: 1,
@@ -207,36 +244,6 @@ const styles = StyleSheet.create({
   hLine: {
     height: 2.2,
     borderRadius: 2
-  },
-  backIconBox: {
-    width: 17,
-    height: 14,
-    justifyContent: 'center',
-    position: 'relative'
-  },
-  backShaft: {
-    width: 16,
-    height: 2.2,
-    borderRadius: 2,
-    alignSelf: 'flex-end'
-  },
-  backArmTop: {
-    position: 'absolute',
-    left: 0,
-    top: 3.1,
-    width: 8.5,
-    height: 2.2,
-    borderRadius: 2,
-    transform: [{ rotate: '-42deg' }]
-  },
-  backArmBottom: {
-    position: 'absolute',
-    left: 0,
-    bottom: 3.1,
-    width: 8.5,
-    height: 2.2,
-    borderRadius: 2,
-    transform: [{ rotate: '42deg' }]
   },
   menuBadge: {
     position: 'absolute',

@@ -87,9 +87,9 @@ export default function MainNavigator() {
   const { logout } = useAuth();
 
   // History stack always anchored with 'overview' as the root / last page
-  const [historyStack, setHistoryStack] = useState(['overview']);
-  const historyStackRef = useRef(['overview']);
-  const activeTab = historyStack[historyStack.length - 1] || 'overview';
+  const [historyStack, setHistoryStack] = useState([{ tab: 'overview', fromMenu: false }]);
+  const historyStackRef = useRef([{ tab: 'overview', fromMenu: false }]);
+  const activeTab = historyStack[historyStack.length - 1]?.tab || 'overview';
 
   const [counts, setCounts] = useState({
     pendingAppointments: 0,
@@ -243,24 +243,32 @@ export default function MainNavigator() {
 
     const stack = historyStackRef.current;
     if (stack.length > 1) {
+      const leaving = stack[stack.length - 1];
       const next = stack.slice(0, -1);
       historyStackRef.current = next;
       setOpenNewAppointmentModal(false);
       setHistoryStack(next);
+      if (leaving?.fromMenu) {
+        requestAnimationFrame(() => openMenu());
+      }
       return true;
     }
 
-    const current = stack[0] || 'overview';
+    const current = stack[0]?.tab || 'overview';
     if (current !== 'overview') {
-      historyStackRef.current = ['overview'];
+      const next = [{ tab: 'overview', fromMenu: false }];
+      historyStackRef.current = next;
       setOpenNewAppointmentModal(false);
-      setHistoryStack(['overview']);
+      setHistoryStack(next);
+      if (stack[0]?.fromMenu) {
+        requestAnimationFrame(() => openMenu());
+      }
       return true;
     }
 
     // Already on Overview (final/home page), let Android handle default exit
     return false;
-  }, [closeMenu]);
+  }, [closeMenu, openMenu]);
 
   // Handle Android Hardware Back Button using the shared step-back handler
   useEffect(() => {
@@ -286,21 +294,22 @@ export default function MainNavigator() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleNavigateTab = useCallback((tabKey) => {
+  const handleNavigateTab = useCallback((tabKey, { fromMenu = false } = {}) => {
     if (tabKey !== 'appointments') setOpenNewAppointmentModal(false);
 
     if (tabKey === 'overview') {
-      historyStackRef.current = ['overview'];
-      setHistoryStack(['overview']);
+      const next = [{ tab: 'overview', fromMenu: false }];
+      historyStackRef.current = next;
+      setHistoryStack(next);
       return;
     }
 
     setHistoryStack(prev => {
-      const current = prev[prev.length - 1];
+      const current = prev[prev.length - 1]?.tab;
       if (current === tabKey) return prev;
       // Ensure 'overview' always remains the root/last page in history
-      const base = prev[0] === 'overview' ? prev : ['overview', ...prev];
-      const next = [...base, tabKey];
+      const base = prev[0]?.tab === 'overview' ? prev : [{ tab: 'overview', fromMenu: false }, ...prev];
+      const next = [...base, { tab: tabKey, fromMenu: !!fromMenu }];
       historyStackRef.current = next;
       return next;
     });
@@ -308,7 +317,7 @@ export default function MainNavigator() {
 
   const handleSelectMenuItem = (tabKey) => {
     setMenuResetSeq(seq => seq + 1);
-    handleNavigateTab(tabKey);
+    handleNavigateTab(tabKey, { fromMenu: true });
     closeMenu();
   };
 
