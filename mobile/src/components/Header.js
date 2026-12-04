@@ -67,12 +67,41 @@ export default function Header({ title }) {
           </Text>
         </TouchableOpacity>
 
-        {/* Right: Hamburger Drawer Trigger (Visible only on Home page) */}
+        {/* Right: Hamburger on Home; Back button to previous page on all other pages */}
         <View style={[styles.sideSlot, styles.rightAlign]}>
-          {isHome && nav?.openMenu ? (
+          {isHome ? (
+            nav?.openMenu ? (
+              <AnimatedScaleButton
+                onPress={nav.openMenu}
+                scaleTo={0.92}
+                accessibilityLabel="Open navigation menu"
+                style={[
+                  styles.hamburgerBtn,
+                  {
+                    backgroundColor: theme.colors.primaryLight,
+                    borderColor: isDark ? theme.colors.cardBorder : '#bae6fd'
+                  }
+                ]}
+              >
+                <View style={styles.hamburgerLines}>
+                  <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
+                  <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 11 }]} />
+                  <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
+                </View>
+                {totalBadges > 0 && (
+                  <View style={styles.menuBadge}>
+                    <Text style={styles.menuBadgeText}>
+                      {totalBadges > 9 ? '9+' : totalBadges}
+                    </Text>
+                  </View>
+                )}
+              </AnimatedScaleButton>
+            ) : null
+          ) : (
             <AnimatedScaleButton
-              onPress={nav.openMenu}
+              onPress={() => (nav?.goBack ? nav.goBack() : nav?.navigateTab?.('overview'))}
               scaleTo={0.92}
+              accessibilityLabel="Back to previous page"
               style={[
                 styles.hamburgerBtn,
                 {
@@ -81,20 +110,13 @@ export default function Header({ title }) {
                 }
               ]}
             >
-              <View style={styles.hamburgerLines}>
-                <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
-                <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 11 }]} />
-                <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
+              <View style={styles.backIconBox}>
+                <View style={[styles.backShaft, { backgroundColor: theme.colors.primaryDark }]} />
+                <View style={[styles.backArmTop, { backgroundColor: theme.colors.primaryDark }]} />
+                <View style={[styles.backArmBottom, { backgroundColor: theme.colors.primaryDark }]} />
               </View>
-              {totalBadges > 0 && (
-                <View style={styles.menuBadge}>
-                  <Text style={styles.menuBadgeText}>
-                    {totalBadges > 9 ? '9+' : totalBadges}
-                  </Text>
-                </View>
-              )}
             </AnimatedScaleButton>
-          ) : null}
+          )}
         </View>
       </View>
     </View>
@@ -185,6 +207,36 @@ const styles = StyleSheet.create({
   hLine: {
     height: 2.2,
     borderRadius: 2
+  },
+  backIconBox: {
+    width: 17,
+    height: 14,
+    justifyContent: 'center',
+    position: 'relative'
+  },
+  backShaft: {
+    width: 16,
+    height: 2.2,
+    borderRadius: 2,
+    alignSelf: 'flex-end'
+  },
+  backArmTop: {
+    position: 'absolute',
+    left: 0,
+    top: 3.1,
+    width: 8.5,
+    height: 2.2,
+    borderRadius: 2,
+    transform: [{ rotate: '-42deg' }]
+  },
+  backArmBottom: {
+    position: 'absolute',
+    left: 0,
+    bottom: 3.1,
+    width: 8.5,
+    height: 2.2,
+    borderRadius: 2,
+    transform: [{ rotate: '42deg' }]
   },
   menuBadge: {
     position: 'absolute',

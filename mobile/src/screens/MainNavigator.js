@@ -230,42 +230,43 @@ export default function MainNavigator() {
     });
   }, [drawerSlide, backdropFade]);
 
-  // Handle Android Hardware Back Button -> step back to previous page only, ending at Overview
-  useEffect(() => {
-    const onBackPress = () => {
-      if (menuVisibleRef.current) {
-        closeMenu();
-        return true;
-      }
+  // Step back to previous page (supports sub-screen handlers & closes menu cleanly), ending at Overview
+  const handleGoBack = useCallback(() => {
+    if (menuVisibleRef.current) {
+      closeMenu();
+      return true;
+    }
 
-      if (typeof subBackHandlerRef.current === 'function' && subBackHandlerRef.current()) {
-        return true;
-      }
+    if (typeof subBackHandlerRef.current === 'function' && subBackHandlerRef.current()) {
+      return true;
+    }
 
-      const stack = historyStackRef.current;
-      if (stack.length > 1) {
-        const next = stack.slice(0, -1);
-        historyStackRef.current = next;
-        setOpenNewAppointmentModal(false);
-        setHistoryStack(next);
-        return true;
-      }
+    const stack = historyStackRef.current;
+    if (stack.length > 1) {
+      const next = stack.slice(0, -1);
+      historyStackRef.current = next;
+      setOpenNewAppointmentModal(false);
+      setHistoryStack(next);
+      return true;
+    }
 
-      const current = stack[0] || 'overview';
-      if (current !== 'overview') {
-        historyStackRef.current = ['overview'];
-        setOpenNewAppointmentModal(false);
-        setHistoryStack(['overview']);
-        return true;
-      }
+    const current = stack[0] || 'overview';
+    if (current !== 'overview') {
+      historyStackRef.current = ['overview'];
+      setOpenNewAppointmentModal(false);
+      setHistoryStack(['overview']);
+      return true;
+    }
 
-      // Already on Overview (final/home page), let Android handle default exit
-      return false;
-    };
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => subscription.remove();
+    // Already on Overview (final/home page), let Android handle default exit
+    return false;
   }, [closeMenu]);
+
+  // Handle Android Hardware Back Button using the shared step-back handler
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handleGoBack);
+    return () => subscription.remove();
+  }, [handleGoBack]);
 
   const fetchBadges = async () => {
     try {
@@ -323,6 +324,7 @@ export default function MainNavigator() {
       value={{
         activeTab,
         navigateTab: handleNavigateTab,
+        goBack: handleGoBack,
         openMenu,
         closeMenu,
         registerSubBackHandler,
