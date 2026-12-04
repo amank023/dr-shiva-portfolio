@@ -11,6 +11,9 @@ export default function Header({ title }) {
   const nav = useAppNavigation();
 
   const totalBadges = nav?.totalBadges || 0;
+  const isHome = nav?.activeTab
+    ? nav.activeTab === 'overview'
+    : !title || title.toLowerCase().includes('shiva');
 
   return (
     <View
@@ -23,47 +26,44 @@ export default function Header({ title }) {
       ]}
     >
       <View style={styles.mainRow}>
-        {/* Left Symmetric Spacer keeps Avatar + Name centered */}
+        {/* Left Symmetric Spacer keeps Center Block geometrically centered */}
         <View style={styles.sideSlot} />
 
-        {/* Center: Profile Picture + Name (single clean centered unit, no subtitle) */}
+        {/* Center: Home shows Profile Picture + Name; subpages show Title only */}
         <TouchableOpacity
-          activeOpacity={0.82}
+          activeOpacity={isHome ? 1 : 0.78}
+          disabled={isHome}
           onPress={() => nav?.navigateTab?.('overview')}
-          style={[
-            styles.centerCluster,
-            {
-              backgroundColor: isDark ? 'rgba(14, 165, 233, 0.10)' : 'rgba(240, 249, 255, 0.85)',
-              borderColor: isDark ? theme.colors.cardBorder : '#e0f2fe'
-            }
-          ]}
+          style={styles.centerCluster}
         >
-          <View style={styles.avatarWrapper}>
-            <View
-              style={[
-                styles.avatarRing,
-                {
-                  borderColor: theme.colors.primary,
-                  backgroundColor: theme.colors.primaryLight
-                }
-              ]}
-            >
-              <Image
-                source={doctorAvatar}
-                style={styles.avatarImage}
-                resizeMode="cover"
-              />
+          {isHome && (
+            <View style={styles.avatarWrapper}>
+              <View
+                style={[
+                  styles.avatarFrame,
+                  {
+                    borderColor: theme.colors.primary,
+                    backgroundColor: theme.colors.primaryLight
+                  }
+                ]}
+              >
+                <Image
+                  source={doctorAvatar}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={[styles.dotBadge, { backgroundColor: theme.colors.headerBg }]}>
+                <VitalPulseDot color={theme.colors.pulse} size={5.5} />
+              </View>
             </View>
-            <View style={[styles.dotBadge, { backgroundColor: theme.colors.headerBg }]}>
-              <VitalPulseDot color={theme.colors.pulse} size={5.5} />
-            </View>
-          </View>
+          )}
 
           <Text
             style={[styles.title, { color: theme.colors.text }]}
             numberOfLines={1}
           >
-            {title || 'Dr. Shiva Singh'}
+            {isHome ? (title || 'Dr Shiva Singh') : title}
           </Text>
         </TouchableOpacity>
 
@@ -104,18 +104,16 @@ export default function Header({ title }) {
 const styles = StyleSheet.create({
   wrapper: {
     borderBottomWidth: 1,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
     shadowColor: '#0284c7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 4
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3
   },
   mainRow: {
     paddingHorizontal: 14,
     paddingTop: 10,
-    paddingBottom: 12,
+    paddingBottom: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -134,22 +132,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    gap: 9,
-    maxWidth: 250,
-    alignSelf: 'center'
+    gap: 10
   },
   avatarWrapper: {
     position: 'relative'
   },
-  avatarRing: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1.8,
+  avatarFrame: {
+    width: 38,
+    height: 38,
+    borderRadius: 9,
+    borderWidth: 1.5,
     overflow: 'hidden',
     position: 'relative'
   },
@@ -162,24 +154,25 @@ const styles = StyleSheet.create({
   },
   dotBadge: {
     position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 11,
-    height: 11,
+    bottom: -2,
+    right: -2,
+    width: 12,
+    height: 12,
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center'
   },
   title: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.25,
-    flexShrink: 1
+    flexShrink: 1,
+    textAlign: 'center'
   },
   hamburgerBtn: {
     width: 42,
     height: 42,
-    borderRadius: 13,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
