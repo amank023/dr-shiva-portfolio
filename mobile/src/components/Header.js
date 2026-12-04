@@ -6,7 +6,7 @@ import { VitalPulseDot, AnimatedScaleButton } from './MedicalUI';
 
 const doctorAvatar = require('../../assets/doctor.jpg');
 
-export default function Header({ title, subtitle }) {
+export default function Header({ title }) {
   const { theme, isDark } = useTheme();
   const nav = useAppNavigation();
 
@@ -23,71 +23,79 @@ export default function Header({ title, subtitle }) {
       ]}
     >
       <View style={styles.mainRow}>
-        {/* Left: Doctor Avatar (Tap to return to Overview) */}
+        {/* Left Symmetric Spacer keeps Avatar + Name centered */}
+        <View style={styles.sideSlot} />
+
+        {/* Center: Profile Picture + Name (single clean centered unit, no subtitle) */}
         <TouchableOpacity
-          activeOpacity={0.8}
+          activeOpacity={0.82}
           onPress={() => nav?.navigateTab?.('overview')}
-          style={styles.avatarWrapper}
+          style={[
+            styles.centerCluster,
+            {
+              backgroundColor: isDark ? 'rgba(14, 165, 233, 0.10)' : 'rgba(240, 249, 255, 0.85)',
+              borderColor: isDark ? theme.colors.cardBorder : '#e0f2fe'
+            }
+          ]}
         >
-          <View
-            style={[
-              styles.avatarRing,
-              {
-                borderColor: theme.colors.primary,
-                backgroundColor: theme.colors.primaryLight
-              }
-            ]}
+          <View style={styles.avatarWrapper}>
+            <View
+              style={[
+                styles.avatarRing,
+                {
+                  borderColor: theme.colors.primary,
+                  backgroundColor: theme.colors.primaryLight
+                }
+              ]}
+            >
+              <Image
+                source={doctorAvatar}
+                style={styles.avatarImage}
+                resizeMode="cover"
+              />
+            </View>
+            <View style={[styles.dotBadge, { backgroundColor: theme.colors.headerBg }]}>
+              <VitalPulseDot color={theme.colors.pulse} size={5.5} />
+            </View>
+          </View>
+
+          <Text
+            style={[styles.title, { color: theme.colors.text }]}
+            numberOfLines={1}
           >
-            <Image
-              source={doctorAvatar}
-              style={styles.avatarImage}
-              resizeMode="cover"
-            />
-          </View>
-          <View style={[styles.dotBadge, { backgroundColor: theme.colors.headerBg }]}>
-            <VitalPulseDot color={theme.colors.pulse} size={6.5} />
-          </View>
+            {title || 'Dr. Shiva Singh'}
+          </Text>
         </TouchableOpacity>
 
-        {/* Middle: Clean Title & Specialty/Screen Subtitle */}
-        <View style={styles.titleCol}>
-          <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={1}>
-            {title || 'Dr Shiva Singh'}
-          </Text>
-          {subtitle ? (
-            <Text style={[styles.subtitle, { color: theme.colors.primary }]} numberOfLines={1}>
-              {subtitle}
-            </Text>
+        {/* Right: Hamburger Drawer Trigger */}
+        <View style={[styles.sideSlot, styles.rightAlign]}>
+          {nav?.openMenu ? (
+            <AnimatedScaleButton
+              onPress={nav.openMenu}
+              scaleTo={0.92}
+              style={[
+                styles.hamburgerBtn,
+                {
+                  backgroundColor: theme.colors.primaryLight,
+                  borderColor: isDark ? theme.colors.cardBorder : '#bae6fd'
+                }
+              ]}
+            >
+              <View style={styles.hamburgerLines}>
+                <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
+                <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 11 }]} />
+                <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 16 }]} />
+              </View>
+              {totalBadges > 0 && (
+                <View style={styles.menuBadge}>
+                  <Text style={styles.menuBadgeText}>
+                    {totalBadges > 9 ? '9+' : totalBadges}
+                  </Text>
+                </View>
+              )}
+            </AnimatedScaleButton>
           ) : null}
         </View>
-
-        {/* Right: Refined Hamburger Drawer Trigger */}
-        {nav?.openMenu ? (
-          <AnimatedScaleButton
-            onPress={nav.openMenu}
-            scaleTo={0.92}
-            style={[
-              styles.hamburgerBtn,
-              {
-                backgroundColor: theme.colors.primaryLight,
-                borderColor: isDark ? theme.colors.cardBorder : '#bae6fd'
-              }
-            ]}
-          >
-            <View style={styles.hamburgerLines}>
-              <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 17 }]} />
-              <View style={[styles.hLine, { backgroundColor: theme.colors.primary, width: 12 }]} />
-              <View style={[styles.hLine, { backgroundColor: theme.colors.primaryDark, width: 17 }]} />
-            </View>
-            {totalBadges > 0 && (
-              <View style={styles.menuBadge}>
-                <Text style={styles.menuBadgeText}>
-                  {totalBadges > 9 ? '9+' : totalBadges}
-                </Text>
-              </View>
-            )}
-          </AnimatedScaleButton>
-        ) : null}
       </View>
     </View>
   );
@@ -96,29 +104,52 @@ export default function Header({ title, subtitle }) {
 const styles = StyleSheet.create({
   wrapper: {
     borderBottomWidth: 1,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
     shadowColor: '#0284c7',
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
     elevation: 4
   },
   mainRow: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 14,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
     flexDirection: 'row',
-    alignItems: 'center'
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8
+  },
+  sideSlot: {
+    width: 42,
+    height: 42,
+    justifyContent: 'center'
+  },
+  rightAlign: {
+    alignItems: 'flex-end'
+  },
+  centerCluster: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 9,
+    maxWidth: 250,
+    alignSelf: 'center'
   },
   avatarWrapper: {
     position: 'relative'
   },
   avatarRing: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    borderWidth: 2,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.8,
     overflow: 'hidden',
     position: 'relative'
   },
@@ -131,45 +162,35 @@ const styles = StyleSheet.create({
   },
   dotBadge: {
     position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    bottom: -1,
+    right: -1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  titleCol: {
-    flex: 1,
-    marginLeft: 13,
-    marginRight: 10,
-    justifyContent: 'center'
-  },
   title: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
-    letterSpacing: -0.3
-  },
-  subtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2
+    letterSpacing: -0.25,
+    flexShrink: 1
   },
   hamburgerBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative'
   },
   hamburgerLines: {
-    gap: 4.5,
+    gap: 4.2,
     alignItems: 'flex-end'
   },
   hLine: {
-    height: 2.3,
+    height: 2.2,
     borderRadius: 2
   },
   menuBadge: {
