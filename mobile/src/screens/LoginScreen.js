@@ -129,6 +129,10 @@ export default function LoginScreen() {
             }
           ]}
         >
+          <Text style={[styles.cardHeading, { color: theme.colors.textSecondary }]}>
+            Admin Login
+          </Text>
+
           <View
             style={[
               styles.inputRow,
@@ -223,6 +227,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 10
+  },
+  cardHeading: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 10,
+    letterSpacing: 0.2
   },
   inputRow: {
     flexDirection: 'row',
