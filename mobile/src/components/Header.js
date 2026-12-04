@@ -67,9 +67,9 @@ export default function Header({ title }) {
           </Text>
         </TouchableOpacity>
 
-        {/* Right: Hamburger Drawer Trigger */}
+        {/* Right: Hamburger Drawer Trigger (Visible only on Home page) */}
         <View style={[styles.sideSlot, styles.rightAlign]}>
-          {nav?.openMenu ? (
+          {isHome && nav?.openMenu ? (
             <AnimatedScaleButton
               onPress={nav.openMenu}
               scaleTo={0.92}
