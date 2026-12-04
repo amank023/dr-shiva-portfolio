@@ -146,6 +146,7 @@ export default function LoginScreen() {
               }
             ]}
           >
+            <View style={styles.inputSpacer} />
             <TextInput
               secureTextEntry={!showPassword}
               value={password}
@@ -184,15 +185,15 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: {
-    paddingHorizontal: 24,
-    paddingTop: 56,
-    paddingBottom: 32,
-    justifyContent: 'flex-start',
+    padding: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
     flexGrow: 1
   },
   headerArea: {
     alignItems: 'center',
-    marginBottom: 36
+    marginBottom: 26,
+    width: '100%'
   },
   avatarFrame: {
     width: 88,
@@ -224,6 +225,8 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   card: {
+    width: '100%',
+    maxWidth: 380,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -261,10 +264,17 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '600'
+    fontWeight: '600',
+    textAlign: 'center'
+  },
+  inputSpacer: {
+    width: 32
   },
   eyeBtn: {
-    padding: 6
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6
   },
   loginBtn: {
     height: 50,
