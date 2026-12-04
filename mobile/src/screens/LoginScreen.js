@@ -184,13 +184,15 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: {
-    padding: 24,
-    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 56,
+    paddingBottom: 32,
+    justifyContent: 'flex-start',
     flexGrow: 1
   },
   headerArea: {
     alignItems: 'center',
-    marginBottom: 24
+    marginBottom: 36
   },
   avatarFrame: {
     width: 88,
